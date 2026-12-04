@@ -24,3 +24,6 @@ CREATE TABLE IF NOT EXISTS api_keys (
 );
 
 CREATE INDEX IF NOT EXISTS api_keys_user_id_idx ON api_keys(user_id);
+
+ALTER TABLE api_keys
+    ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT 'Unnamed key';
