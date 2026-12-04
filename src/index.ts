@@ -58,6 +58,11 @@ app.get('/api/v1/account', (req, res) => {
 app.post('/api/v1/keys', async (req, res, next) => {
   try {
     if (req.user!.authType !== 'firebase') return jsonError(res, 403, 'Firebase login required');
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : 'My API key';
+    if (!name || name.length > 64) {
+      return jsonError(res, 400, 'Key name must be between 1 and 64 characters');
+    }
+
     const requested = Array.isArray(req.body?.permissions) ? req.body.permissions : ['files:read'];
     const permissions = [...new Set(requested.filter((p: unknown) => p === 'files:read' || p === 'files:write'))];
     if (permissions.length === 0) return jsonError(res, 400, 'At least one valid permission is required');
@@ -75,12 +80,12 @@ app.post('/api/v1/keys', async (req, res, next) => {
     const id = randomUUID();
     const apiKey = `nv_${randomUUID().replace(/-/g, '')}${randomUUID().replace(/-/g, '')}`;
     await query(
-      `INSERT INTO api_keys (id, user_id, key_hash, permissions, expires_at, created_at)
-       VALUES ($1, $2, $3, $4::jsonb, $5, $6)`,
-      [id, req.user!.uid, keyHash(apiKey), JSON.stringify(permissions), expiresAt, Date.now()]
+      `INSERT INTO api_keys (id, user_id, name, key_hash, permissions, expires_at, created_at)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)`,
+      [id, req.user!.uid, name, keyHash(apiKey), JSON.stringify(permissions), expiresAt, Date.now()]
     );
     res.status(201).json({
-      id, api_key: apiKey, permissions, expires_at: expiresAt,
+      id, name, api_key: apiKey, permissions, expires_at: expiresAt,
       warning: 'Save this key now. It cannot be displayed again.'
     });
   } catch (error) { next(error); }
@@ -96,7 +101,7 @@ app.get('/api/v1/keys', async (req, res, next) => {
     }
 
     const result = await query(
-      `SELECT id, permissions, expires_at, created_at, revoked
+      `SELECT id, name, permissions, expires_at, created_at, revoked
        FROM api_keys
        WHERE user_id = $1
        ORDER BY created_at DESC`,
@@ -104,6 +109,36 @@ app.get('/api/v1/keys', async (req, res, next) => {
     );
 
     res.json({ keys: result.rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Rename one of the authenticated user's API keys.
+app.patch('/api/v1/keys/:id', async (req, res, next) => {
+  try {
+    if (req.user!.authType !== 'firebase') {
+      return jsonError(res, 403, 'Firebase login required');
+    }
+
+    const name = req.body?.name;
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 64) {
+      return jsonError(res, 400, 'Key name must be between 1 and 64 characters');
+    }
+
+    const result = await query(
+      `UPDATE api_keys
+       SET name = $1
+       WHERE id = $2 AND user_id = $3
+       RETURNING id, name`,
+      [name.trim(), req.params.id, req.user!.uid]
+    );
+
+    if (result.rows.length === 0) {
+      return jsonError(res, 404, 'API key not found');
+    }
+
+    res.json({ success: true, key: result.rows[0] });
   } catch (error) {
     next(error);
   }
