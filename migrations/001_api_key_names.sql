@@ -1,0 +1,2 @@
+ALTER TABLE api_keys
+    ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT 'Unnamed key';
