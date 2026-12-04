@@ -86,6 +86,55 @@ app.post('/api/v1/keys', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+
+// List API keys for the authenticated Firebase account.
+// API keys themselves are never stored in plaintext or returned by this endpoint.
+app.get('/api/v1/keys', async (req, res, next) => {
+  try {
+    if (req.user!.authType !== 'firebase') {
+      return jsonError(res, 403, 'Firebase login required');
+    }
+
+    const result = await query(
+      `SELECT id, permissions, expires_at, created_at, revoked
+       FROM api_keys
+       WHERE user_id = $1
+       ORDER BY created_at DESC`,
+      [req.user!.uid]
+    );
+
+    res.json({ keys: result.rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Revoke one of the authenticated user's API keys.
+// Ownership is checked in the UPDATE so another user's key cannot be revoked.
+app.delete('/api/v1/keys/:id', async (req, res, next) => {
+  try {
+    if (req.user!.authType !== 'firebase') {
+      return jsonError(res, 403, 'Firebase login required');
+    }
+
+    const result = await query(
+      `UPDATE api_keys
+       SET revoked = TRUE
+       WHERE id = $1 AND user_id = $2 AND revoked = FALSE
+       RETURNING id`,
+      [req.params.id, req.user!.uid]
+    );
+
+    if (result.rowCount === 0) {
+      return jsonError(res, 404, 'API key not found');
+    }
+
+    res.json({ success: true, message: 'API key revoked' });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.get('/api/v1/files', async (req, res, next) => {
   try {
     if (!hasPermission(req, 'files:read')) return jsonError(res, 403, 'Forbidden');
