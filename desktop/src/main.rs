@@ -134,6 +134,16 @@ impl NexVaultApp {
         request
     }
 
+    fn check_vault_status(&mut self) {
+        if let Ok(response) = self.auth_request(reqwest::Method::GET, "/api/v1/vault/status").send() {
+            if response.status().is_success() {
+                if let Ok(data) = response.json::<serde_json::Value>() {
+                    self.vault_setup_mode = !data.get("configured").and_then(|v| v.as_bool()).unwrap_or(false);
+                }
+            }
+        }
+    }
+
     fn unlock_vault(&mut self) {
         let path = if self.vault_setup_mode { "/api/v1/vault/setup" } else { "/api/v1/vault/unlock" };
         let response = self.auth_request(reqwest::Method::POST, path)
@@ -223,6 +233,7 @@ impl NexVaultApp {
                 match response.json::<LoginResponse>() {
                     Ok(login) => {
                         self.token = Some(login.id_token);
+                        self.check_vault_status();
                         self.password.clear();
                         self.status = "Signed in. Loading your cloud files…".into();
                         self.refresh_files();
