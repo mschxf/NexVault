@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import { randomUUID, createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import { query, pool } from './database.js';
 import { requireAuth, hasPermission } from './auth.js';
 import { uploadObject, getObject, deleteObject } from './b2.js';
@@ -24,13 +24,17 @@ app.use(cors({
     }
   },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Authorization', 'Content-Type'],
+  allowedHeaders: ['Authorization', 'Content-Type', 'x-vault-token'],
   maxAge: 86400
 }));
 app.use(express.json({ limit: '1mb' }));
 
 const jsonError = (res: Response, status: number, error: string) => res.status(status).json({ error });
 const keyHash = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
+function canAccessFile(req: Request, file: { id: string; folder_id?: string | null }): boolean {
+  if (req.user?.authType !== 'api_key' || req.user.scopeAll) return true;
+  return req.user.fileIds.includes(file.id) || Boolean(file.folder_id && req.user.folderIds.includes(file.folder_id));
+}
 const vaultSessions = new Map<string, { uid: string; expires: number }>();
 const vaultPasswordHash = (password: string, salt: string) => scryptSync(password, salt, 64).toString('hex');
 function requireVault(req: Request, res: Response): boolean {
@@ -49,13 +53,14 @@ app.get('/health', (_req, res) => res.json({ status: 'online', service: 'NexVaul
 app.get('/api/v1/public/:id', async (req, res, next) => {
   try {
     const result = await query<{
-      object_key: string; name: string; content_type: string; size: string; uploaded: boolean; is_vault: boolean;
+      object_key: string; name: string; content_type: string; size: string; uploaded: boolean; is_vault: boolean; id: string; folder_id: string | null;
     }>(
       'SELECT object_key, name, content_type, size, uploaded, is_vault FROM files WHERE id = $1 AND is_public = TRUE LIMIT 1',
       [req.params.id]
     );
     const file = result.rows[0];
     if (!file || !file.uploaded) return jsonError(res, 404, 'File not found');
+    if (!canAccessFile(req, file)) return jsonError(res, 403, 'API key is not scoped to this file or folder');
     if (file.is_vault && !requireVault(req, res)) return;
     await streamDownload(file, res);
   } catch (error) { next(error); }
@@ -154,15 +159,19 @@ app.post('/api/v1/keys', async (req, res, next) => {
       expiresAt = Date.now() + days * 86_400_000;
     }
 
+    const scopeAll = req.body?.scope_all !== false;
+    const fileIds = Array.isArray(req.body?.file_ids) ? req.body.file_ids.filter((v: unknown) => typeof v === 'string').slice(0, 500) : [];
+    const folderIds = Array.isArray(req.body?.folder_ids) ? req.body.folder_ids.filter((v: unknown) => typeof v === 'string').slice(0, 500) : [];
+    if (!scopeAll && fileIds.length === 0 && folderIds.length === 0) return jsonError(res, 400, 'Select at least one file or folder, or enable access to all files');
     const id = randomUUID();
     const apiKey = `nv_${randomUUID().replace(/-/g, '')}${randomUUID().replace(/-/g, '')}`;
     await query(
-      `INSERT INTO api_keys (id, user_id, name, key_hash, permissions, expires_at, created_at)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)`,
-      [id, req.user!.uid, name, keyHash(apiKey), JSON.stringify(permissions), expiresAt, Date.now()]
+      `INSERT INTO api_keys (id, user_id, name, key_hash, permissions, expires_at, created_at, scope_all, file_ids, folder_ids)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9::jsonb, $10::jsonb)`,
+      [id, req.user!.uid, name, keyHash(apiKey), JSON.stringify(permissions), expiresAt, Date.now(), scopeAll, JSON.stringify(fileIds), JSON.stringify(folderIds)]
     );
     res.status(201).json({
-      id, name, api_key: apiKey, permissions, expires_at: expiresAt,
+      id, name, api_key: apiKey, permissions, expires_at: expiresAt, scope_all: scopeAll, file_ids: fileIds, folder_ids: folderIds,
       warning: 'Save this key now. It cannot be displayed again.'
     });
   } catch (error) { next(error); }
@@ -178,7 +187,7 @@ app.get('/api/v1/keys', async (req, res, next) => {
     }
 
     const result = await query(
-      `SELECT id, name, permissions, expires_at, created_at, revoked
+      `SELECT id, name, permissions, expires_at, created_at, revoked, scope_all, file_ids, folder_ids
        FROM api_keys
        WHERE user_id = $1
        ORDER BY created_at DESC`,
@@ -251,11 +260,11 @@ app.get('/api/v1/files', async (req, res, next) => {
   try {
     if (!hasPermission(req, 'files:read')) return jsonError(res, 403, 'Forbidden');
     const result = await query(
-      `SELECT id, name, content_type, size, is_public, created_at, uploaded
+      `SELECT id, name, content_type, size, is_public, created_at, uploaded, folder_id
        FROM files WHERE user_id = $1 AND is_vault = FALSE ORDER BY created_at DESC`,
       [req.user!.uid]
     );
-    res.json({ files: result.rows });
+    res.json({ files: result.rows.filter(file => canAccessFile(req, file)) });
   } catch (error) { next(error); }
 });
 
@@ -277,11 +286,17 @@ app.post('/api/v1/uploads', async (req, res, next) => {
       ? req.body.content_type.slice(0, 150)
       : 'application/octet-stream';
     const isPublic = req.body?.is_public === true;
+    const folderId = typeof req.body?.folder_id === 'string' ? req.body.folder_id : null;
+    if (folderId) {
+      const folder = await query('SELECT id FROM folders WHERE id = $1 AND user_id = $2', [folderId, req.user!.uid]);
+      if (!folder.rowCount) return jsonError(res, 404, 'Folder not found');
+      if (req.user!.authType === 'api_key' && !req.user!.scopeAll && !req.user!.folderIds.includes(folderId)) return jsonError(res, 403, 'API key is not scoped to this folder');
+    }
 
     await query(
-      `INSERT INTO files (id, user_id, name, object_key, content_type, size, is_public, created_at, uploaded)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE)`,
-      [id, req.user!.uid, name.trim(), objectKey, contentType, size, isPublic, Date.now()]
+      `INSERT INTO files (id, user_id, name, object_key, content_type, size, is_public, created_at, uploaded, folder_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE, $9)`,
+      [id, req.user!.uid, name.trim(), objectKey, contentType, size, isPublic, Date.now(), folderId]
     );
     res.status(201).json({
       file_id: id,
@@ -298,13 +313,14 @@ app.put('/api/v1/files/:id/content', async (req, res, next) => {
   try {
     if (!hasPermission(req, 'files:write')) return jsonError(res, 403, 'Forbidden');
     const result = await query<{
-      id: string; object_key: string; size: string; content_type: string; uploaded: boolean; is_vault: boolean;
+      id: string; object_key: string; size: string; content_type: string; uploaded: boolean; is_vault: boolean; folder_id: string | null;
     }>(
-      'SELECT id, object_key, size, content_type, uploaded, is_vault FROM files WHERE id = $1 AND user_id = $2 LIMIT 1',
+      'SELECT id, object_key, size, content_type, uploaded, is_vault, folder_id FROM files WHERE id = $1 AND user_id = $2 LIMIT 1',
       [req.params.id, req.user!.uid]
     );
     const file = result.rows[0];
     if (!file) return jsonError(res, 404, 'File not found');
+    if (!canAccessFile(req, file)) return jsonError(res, 403, 'API key is not scoped to this file or folder');
     if (file.is_vault && !requireVault(req, res)) return;
     if (file.uploaded) return jsonError(res, 409, 'File has already been uploaded');
     const contentLength = Number(req.header('content-length'));
@@ -329,7 +345,7 @@ app.get('/api/v1/files/:id/download', async (req, res, next) => {
     const result = await query<{
       object_key: string; name: string; content_type: string; size: string; uploaded: boolean; is_vault: boolean;
     }>(
-      'SELECT object_key, name, content_type, size, uploaded, is_vault FROM files WHERE id = $1 AND user_id = $2 LIMIT 1',
+      'SELECT id, object_key, name, content_type, size, uploaded, is_vault, folder_id FROM files WHERE id = $1 AND user_id = $2 LIMIT 1',
       [req.params.id, req.user!.uid]
     );
     const file = result.rows[0];
