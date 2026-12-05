@@ -1,0 +1,7 @@
+ALTER TABLE files ADD COLUMN IF NOT EXISTS is_vault BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS vault_credentials (
+  user_id TEXT PRIMARY KEY,
+  salt TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  created_at BIGINT NOT NULL
+);
