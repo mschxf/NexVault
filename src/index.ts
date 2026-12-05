@@ -557,7 +557,8 @@ app.get('/api/v1/files/:id/download', async (req, res, next) => {
 
 async function streamDownload(
   file: { object_key: string; name: string; content_type: string; size: string },
-  res: Response
+  res: Response,
+  disposition: 'attachment' | 'inline' = 'attachment'
 ) {
   const object = await getObject(file.object_key);
   if (!object.Body) throw new Error('B2 returned an empty file body');
