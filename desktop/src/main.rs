@@ -9,7 +9,7 @@ const API_BASE: &str = "https://nexvault-mu5r.onrender.com";
 const FIREBASE_API_KEY: &str = "AIzaSyCVsO9OcmEdr7ZwxUvUfie1TMotLMT08f0";
 
 #[derive(Clone, Copy, PartialEq)]
-enum Page { Files, ApiKeys, Settings }
+enum Page { Files, Vault, ApiKeys, Settings }
 
 #[derive(Clone, Deserialize)]
 struct CloudFile {
@@ -75,6 +75,11 @@ struct NexVaultApp {
     created_key: Option<String>,
     status: String,
     busy: bool,
+    search: String,
+    vault_password: String,
+    vault_token: Option<String>,
+    vault_files: Vec<CloudFile>,
+    vault_setup_mode: bool,
 }
 
 impl Default for NexVaultApp {
@@ -94,6 +99,11 @@ impl Default for NexVaultApp {
             created_key: None,
             status: "Sign in to your NexVault account.".into(),
             busy: false,
+            search: String::new(),
+            vault_password: String::new(),
+            vault_token: None,
+            vault_files: Vec::new(),
+            vault_setup_mode: true,
         }
     }
 }
@@ -115,6 +125,84 @@ impl NexVaultApp {
         match &self.token {
             Some(token) => request.bearer_auth(token),
             None => request,
+        }
+    }
+
+    fn vault_request(&self, method: reqwest::Method, path: &str) -> reqwest::blocking::RequestBuilder {
+        let mut request = self.auth_request(method, path);
+        if let Some(token) = &self.vault_token { request = request.header("x-vault-token", token); }
+        request
+    }
+
+    fn unlock_vault(&mut self) {
+        let path = if self.vault_setup_mode { "/api/v1/vault/setup" } else { "/api/v1/vault/unlock" };
+        let response = self.auth_request(reqwest::Method::POST, path)
+            .json(&serde_json::json!({ "password": self.vault_password })).send();
+        match response {
+            Ok(response) if response.status().is_success() => {
+                if self.vault_setup_mode {
+                    self.vault_setup_mode = false;
+                    self.status = "Vault password created. Unlocking…".into();
+                    self.unlock_vault();
+                } else {
+                    match response.json::<serde_json::Value>() {
+                        Ok(data) => {
+                            self.vault_token = data.get("vault_token").and_then(|v| v.as_str()).map(str::to_owned);
+                            self.vault_password.clear();
+                            self.refresh_vault();
+                        }
+                        Err(e) => self.status = format!("Could not read vault response: {e}"),
+                    }
+                }
+            }
+            Ok(response) => self.status = Self::api_error(response),
+            Err(e) => self.status = format!("Network error: {e}"),
+        }
+    }
+
+    fn refresh_vault(&mut self) {
+        match self.vault_request(reqwest::Method::GET, "/api/v1/vault/files").send() {
+            Ok(response) if response.status().is_success() => match response.json::<FilesResponse>() {
+                Ok(data) => { self.vault_files = data.files; self.status = format!("{} vault files loaded.", self.vault_files.len()); }
+                Err(e) => self.status = format!("Could not read vault files: {e}"),
+            },
+            Ok(response) => { self.vault_token = None; self.status = Self::api_error(response); }
+            Err(e) => self.status = format!("Network error: {e}"),
+        }
+    }
+
+    fn upload_vault_file(&mut self) {
+        let Some(path) = rfd::FileDialog::new().pick_file() else { return };
+        let result = (|| -> Result<String, String> {
+            let bytes = fs::read(&path).map_err(|e| format!("Could not read file: {e}"))?;
+            let name = path.file_name().ok_or("Invalid file name")?.to_string_lossy().to_string();
+            let mime = mime_from_name(&name);
+            let metadata = self.vault_request(reqwest::Method::POST, "/api/v1/vault/uploads")
+                .json(&serde_json::json!({ "name": name, "size": bytes.len(), "content_type": mime }))
+                .send().map_err(|e| format!("Could not create vault upload: {e}"))?;
+            if !metadata.status().is_success() { return Err(Self::api_error(metadata)); }
+            let info: serde_json::Value = metadata.json().map_err(|e| format!("Invalid upload response: {e}"))?;
+            let endpoint = info.get("upload_endpoint").and_then(|v| v.as_str()).ok_or("Upload endpoint missing")?;
+            let upload = self.vault_request(reqwest::Method::PUT, endpoint)
+                .header(reqwest::header::CONTENT_TYPE, mime)
+                .header(reqwest::header::CONTENT_LENGTH, bytes.len().to_string())
+                .body(bytes).send().map_err(|e| format!("Upload failed: {e}"))?;
+            if !upload.status().is_success() { return Err(Self::api_error(upload)); }
+            Ok("Vault upload complete.".into())
+        })();
+        self.status = result.unwrap_or_else(|e| e);
+        self.refresh_vault();
+    }
+
+    fn download_vault_file(&mut self, file: &CloudFile) {
+        let Some(path) = rfd::FileDialog::new().set_file_name(&file.name).save_file() else { return };
+        match self.vault_request(reqwest::Method::GET, &format!("/api/v1/files/{}/download", file.id)).send() {
+            Ok(response) if response.status().is_success() => match response.bytes() {
+                Ok(bytes) => self.status = fs::write(&path, &bytes).map(|_| format!("Downloaded to {}", path.display())).unwrap_or_else(|e| format!("Could not save file: {e}")),
+                Err(e) => self.status = format!("Download failed: {e}"),
+            },
+            Ok(response) => self.status = Self::api_error(response),
+            Err(e) => self.status = format!("Network error: {e}"),
         }
     }
 
@@ -284,7 +372,7 @@ fn mime_from_name(name: &str) -> &'static str {
 
 impl eframe::App for NexVaultApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        ctx.set_visuals(egui::Visuals::dark());
+        ctx.set_visuals(egui::Visuals::light());
 
         if self.token.is_none() {
             egui::CentralPanel::default().show(ctx, |ui| {
@@ -312,15 +400,18 @@ impl eframe::App for NexVaultApp {
 
         egui::SidePanel::left("sidebar").resizable(false).default_width(190.0).show(ctx, |ui| {
             ui.add_space(16.0);
-            ui.heading("NEXVAULT");
-            ui.label("CLOUD STORAGE");
+            ui.heading("NexVault");
+            ui.label("MY CLOUD DRIVE");
             ui.add_space(30.0);
-            if ui.selectable_label(self.page == Page::Files, "▤  My files").clicked() { self.page = Page::Files; }
+            if ui.button("＋  New upload").clicked() && self.page == Page::Files { self.upload_file(); }
+            ui.add_space(10.0);
+            if ui.selectable_label(self.page == Page::Files, "⌂  My Drive").clicked() { self.page = Page::Files; }
+            if ui.selectable_label(self.page == Page::Vault, "▣  Personal Vault").clicked() { self.page = Page::Vault; }
             if ui.selectable_label(self.page == Page::ApiKeys, "⚿  API keys").clicked() { self.page = Page::ApiKeys; }
             if ui.selectable_label(self.page == Page::Settings, "⚙  Settings").clicked() { self.page = Page::Settings; }
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
                 if ui.button("Sign out").clicked() {
-                    self.token = None; self.files.clear(); self.keys.clear(); self.password.clear();
+                    self.token = None; self.files.clear(); self.keys.clear(); self.password.clear(); self.vault_token = None; self.vault_files.clear();
                     self.status = "Signed out.".into();
                 }
                 ui.label("Connected to NexVault");
@@ -329,10 +420,11 @@ impl eframe::App for NexVaultApp {
 
         egui::TopBottomPanel::top("topbar").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.heading(match self.page { Page::Files => "My files", Page::ApiKeys => "API keys", Page::Settings => "Settings" });
+                ui.heading(match self.page { Page::Files => "My Drive", Page::Vault => "Personal Vault", Page::ApiKeys => "API keys", Page::Settings => "Settings" });
+                ui.add_sized([260.0, 28.0], egui::TextEdit::singleline(&mut self.search).hint_text("Search in Drive"));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Refresh").clicked() {
-                        if self.page == Page::Files { self.refresh_files(); } else if self.page == Page::ApiKeys { self.refresh_keys(); }
+                        if self.page == Page::Files { self.refresh_files(); } else if self.page == Page::Vault { if self.vault_token.is_some() { self.refresh_vault(); } } else if self.page == Page::ApiKeys { self.refresh_keys(); }
                     }
                 });
             });
@@ -353,7 +445,7 @@ impl eframe::App for NexVaultApp {
                         egui::ScrollArea::vertical().show(ui, |ui| {
                             egui::Grid::new("files_grid").striped(true).show(ui, |ui| {
                                 ui.strong("Name"); ui.strong("Size"); ui.strong("Visibility"); ui.strong("Status"); ui.strong(""); ui.end_row();
-                                for file in self.files.clone() {
+                                for file in self.files.clone().into_iter().filter(|f| f.name.to_lowercase().contains(&self.search.to_lowercase())) {
                                     ui.label(&file.name);
                                     ui.label(file.size_text());
                                     ui.label(if file.is_public { "Public" } else { "Private" });
@@ -364,6 +456,41 @@ impl eframe::App for NexVaultApp {
                                     ui.end_row();
                                 }
                             });
+                        });
+                    }
+                }
+                Page::Vault => {
+                    if self.vault_token.is_none() {
+                        ui.add_space(35.0);
+                        ui.vertical_centered(|ui| {
+                            ui.heading("🔒  Personal Vault");
+                            ui.label("A private area protected by a separate password.");
+                            ui.add_space(14.0);
+                            ui.set_max_width(360.0);
+                            ui.add(egui::TextEdit::singleline(&mut self.vault_password).password(true).hint_text("Vault password"));
+                            ui.add_space(8.0);
+                            if ui.button(if self.vault_setup_mode { "Create Personal Vault" } else { "Unlock Vault" }).clicked() {
+                                if self.vault_password.len() < 8 { self.status = "Use at least 8 characters.".into(); }
+                                else { self.unlock_vault(); }
+                            }
+                            if ui.button(if self.vault_setup_mode { "I already have a vault — unlock" } else { "Set up a new vault" }).clicked() {
+                                self.vault_setup_mode = !self.vault_setup_mode;
+                            }
+                        });
+                    } else {
+                        ui.horizontal(|ui| {
+                            ui.label("Only visible while unlocked. Automatically locks after 15 minutes.");
+                            if ui.button("＋ Add to vault").clicked() { self.upload_vault_file(); }
+                            if ui.button("Lock now").clicked() { self.vault_token = None; self.vault_files.clear(); self.status = "Personal Vault locked.".into(); }
+                        });
+                        ui.separator();
+                        egui::Grid::new("vault_grid").striped(true).show(ui, |ui| {
+                            ui.strong("Name"); ui.strong("Size"); ui.strong("Status"); ui.strong(""); ui.end_row();
+                            for file in self.vault_files.clone().into_iter().filter(|f| f.name.to_lowercase().contains(&self.search.to_lowercase())) {
+                                ui.label(&file.name); ui.label(file.size_text()); ui.label(if file.uploaded { "Ready" } else { "Uploading" });
+                                if ui.button("Download").clicked() { self.download_vault_file(&file); }
+                                ui.end_row();
+                            }
                         });
                     }
                 }
