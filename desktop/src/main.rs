@@ -647,7 +647,7 @@ impl eframe::App for NexVaultApp {
                 }
                 Page::Starred => {
                     ui.heading("Starred files and folders");
-                    for item in self.stars.clone(){let kind=item["item_type"].as_str().unwrap_or("");let id=item["item_id"].as_str().unwrap_or("");if kind=="file"{if let Some(file)=self.files.iter().find(|f|f.id==id).cloned(){ui.horizontal(|ui|{ui.label("★");ui.label(&file.name);if ui.button("Open").clicked(){self.open_preview(ctx,&file);}if ui.button("Unstar").clicked(){self.toggle_star("file",id);}});}}else if let Some(folder)=self.folders.iter().find(|f|f.id==id){ui.horizontal(|ui|{ui.label(format!("★ 📁 {}",folder.name));if ui.button("Unstar").clicked(){self.toggle_star("folder",id);}});}}
+                    for item in self.stars.clone(){let kind=item["item_type"].as_str().unwrap_or("");let id=item["item_id"].as_str().unwrap_or("");if kind=="file"{if let Some(file)=self.files.iter().find(|f|f.id==id).cloned(){ui.horizontal(|ui|{ui.label("★");ui.label(&file.name);if ui.button("Open").clicked(){self.open_preview(ctx,&file);}if ui.button("Unstar").clicked(){self.toggle_star("file",id);}});}}else if let Some(folder_name)=self.folders.iter().find(|f|f.id==id).map(|f|f.name.clone()){ui.horizontal(|ui|{ui.label(format!("★ 📁 {}",folder_name));if ui.button("Unstar").clicked(){self.toggle_star("folder",id);}});}}
                 }
                 Page::Shares => {
                     ui.heading("Shared links");ui.label("Links can have an expiration, optional password, and download limit.");
