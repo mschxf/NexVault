@@ -3,7 +3,7 @@
 use eframe::egui;
 use reqwest::blocking::Client;
 use serde::Deserialize;
-use std::{fs, path::PathBuf};
+use std::{fs, path::PathBuf, sync::mpsc::{self, Receiver, TryRecvError}, thread, time::Duration};
 
 const API_BASE: &str = "https://nexvault-mu5r.onrender.com";
 const FIREBASE_API_KEY: &str = "AIzaSyCVsO9OcmEdr7ZwxUvUfie1TMotLMT08f0";
@@ -23,6 +23,8 @@ struct CloudFile {
     is_public: bool,
     #[serde(default)]
     uploaded: bool,
+    #[serde(default)]
+    folder_id: Option<String>,
 }
 
 impl CloudFile {
@@ -57,6 +59,11 @@ struct LoginResponse {
 
 #[derive(Deserialize)]
 struct FilesResponse { files: Vec<CloudFile> }
+#[derive(Clone, Deserialize)]
+struct CloudFolder { id: String, name: String, parent_id: Option<String> }
+#[derive(Deserialize)]
+struct FoldersResponse { folders: Vec<CloudFolder> }
+struct LoginBundle { token: String, files: Vec<CloudFile>, keys: Vec<ApiKey>, folders: Vec<CloudFolder>, vault_setup_mode: bool }
 #[derive(Deserialize)]
 struct KeysResponse { keys: Vec<ApiKey> }
 
@@ -80,6 +87,15 @@ struct NexVaultApp {
     vault_token: Option<String>,
     vault_files: Vec<CloudFile>,
     vault_setup_mode: bool,
+    login_rx: Option<Receiver<Result<LoginBundle, String>>>,
+    folders: Vec<CloudFolder>,
+    selected_folder: Option<String>,
+    new_folder_name: String,
+    editor_file: Option<CloudFile>,
+    editor_text: String,
+    new_key_scope_all: bool,
+    new_key_file_ids: Vec<String>,
+    new_key_folder_ids: Vec<String>,
 }
 
 impl Default for NexVaultApp {
@@ -104,6 +120,15 @@ impl Default for NexVaultApp {
             vault_token: None,
             vault_files: Vec::new(),
             vault_setup_mode: true,
+            login_rx: None,
+            folders: Vec::new(),
+            selected_folder: None,
+            new_folder_name: String::new(),
+            editor_file: None,
+            editor_text: String::new(),
+            new_key_scope_all: true,
+            new_key_file_ids: Vec::new(),
+            new_key_folder_ids: Vec::new(),
         }
     }
 }
@@ -217,35 +242,58 @@ impl NexVaultApp {
     }
 
     fn sign_in(&mut self) {
+        if self.busy { return; }
         self.busy = true;
-        self.status = "Signing in…".into();
-        let result = self.client
-            .post(format!("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={FIREBASE_API_KEY}"))
-            .json(&serde_json::json!({
-                "email": self.email,
-                "password": self.password,
-                "returnSecureToken": true
-            }))
-            .send();
+        self.status = "Signing in securely…".into();
+        let email = self.email.clone(); let password = self.password.clone();
+        let (tx, rx) = mpsc::channel(); self.login_rx = Some(rx);
+        thread::spawn(move || {
+            let result = (|| -> Result<LoginBundle, String> {
+                let client = Client::builder().timeout(Duration::from_secs(35)).build().map_err(|e|e.to_string())?;
+                let lr = client.post(format!("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={FIREBASE_API_KEY}"))
+                    .json(&serde_json::json!({"email":email,"password":password,"returnSecureToken":true})).send().map_err(|e|format!("Network error: {e}"))?;
+                if !lr.status().is_success() { let body=lr.text().unwrap_or_default(); let msg=serde_json::from_str::<serde_json::Value>(&body).ok().and_then(|v|v["error"]["message"].as_str().map(str::to_owned)).unwrap_or(body); return Err(format!("Sign-in failed: {msg}")); }
+                let login=lr.json::<LoginResponse>().map_err(|e|e.to_string())?;
+                let get=|path:&str| client.get(format!("{API_BASE}{path}")).bearer_auth(&login.id_token).send().map_err(|e|e.to_string());
+                let fr=get("/api/v1/files")?; if !fr.status().is_success(){return Err(format!("File list failed: {}",fr.status()));}
+                let files=fr.json::<FilesResponse>().map_err(|e|e.to_string())?.files;
+                let kr=get("/api/v1/keys")?; let keys=if kr.status().is_success(){kr.json::<KeysResponse>().map(|v|v.keys).unwrap_or_default()}else{Vec::new()};
+                let dr=get("/api/v1/folders")?; let folders=if dr.status().is_success(){dr.json::<FoldersResponse>().map(|v|v.folders).unwrap_or_default()}else{Vec::new()};
+                let vr=get("/api/v1/vault/status")?; let vault_setup_mode=if vr.status().is_success(){!vr.json::<serde_json::Value>().ok().and_then(|v|v["configured"].as_bool()).unwrap_or(false)}else{true};
+                Ok(LoginBundle{token:login.id_token,files,keys,folders,vault_setup_mode})
+            })();
+            let _=tx.send(result);
+        });
+    }
 
-        match result {
-            Ok(response) if response.status().is_success() => {
-                match response.json::<LoginResponse>() {
-                    Ok(login) => {
-                        self.token = Some(login.id_token);
-                        self.check_vault_status();
-                        self.password.clear();
-                        self.status = "Signed in. Loading your cloud files…".into();
-                        self.refresh_files();
-                        self.refresh_keys();
-                    }
-                    Err(e) => self.status = format!("Could not read sign-in response: {e}"),
-                }
-            }
-            Ok(response) => self.status = Self::api_error(response),
-            Err(e) => self.status = format!("Network error: {e}"),
+    fn create_folder(&mut self) {
+        let name=self.new_folder_name.trim().to_owned(); if name.is_empty(){self.status="Enter a folder name.".into();return;}
+        let response=self.auth_request(reqwest::Method::POST,"/api/v1/folders").json(&serde_json::json!({"name":name,"parent_id":self.selected_folder})).send();
+        match response { Ok(r) if r.status().is_success()=>{self.new_folder_name.clear();self.refresh_folders();self.status="Folder created.".into();},Ok(r)=>self.status=Self::api_error(r),Err(e)=>self.status=format!("Network error: {e}") }
+    }
+    fn refresh_folders(&mut self) {
+        if let Ok(r)=self.auth_request(reqwest::Method::GET,"/api/v1/folders").send(){if r.status().is_success(){if let Ok(v)=r.json::<FoldersResponse>(){self.folders=v.folders;}}}
+    }
+    fn move_file_to_selected_folder(&mut self, file_id: &str) {
+        let response = self.auth_request(reqwest::Method::PATCH, &format!("/api/v1/files/{file_id}/folder"))
+            .json(&serde_json::json!({"folder_id": self.selected_folder}))
+            .send();
+        match response {
+            Ok(r) if r.status().is_success() => { self.status = "File moved.".into(); self.refresh_files(); }
+            Ok(r) => self.status = Self::api_error(r),
+            Err(e) => self.status = format!("Move failed: {e}"),
         }
-        self.busy = false;
+    }
+
+    fn open_editor(&mut self,file:&CloudFile) {
+        let ext=file.name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+        if !matches!(ext.as_str(),"txt"|"md"|"json"|"html"|"css"|"js"|"ts"|"rs"|"toml"|"xml"|"csv"|"yml"|"yaml"){self.status="This file type is not supported by the text editor.".into();return;}
+        match self.auth_request(reqwest::Method::GET,&format!("/api/v1/files/{}/download",file.id)).send(){Ok(r) if r.status().is_success()=>match r.text(){Ok(t)=>{self.editor_text=t;self.editor_file=Some(file.clone());},Err(e)=>self.status=format!("Read failed: {e}")},Ok(r)=>self.status=Self::api_error(r),Err(e)=>self.status=format!("Network error: {e}")}
+    }
+    fn save_editor(&mut self) {
+        let Some(file)=self.editor_file.clone() else{return;};
+        let r=self.auth_request(reqwest::Method::PATCH,&format!("/api/v1/files/{}/content",file.id)).json(&serde_json::json!({"content":self.editor_text})).send();
+        match r{Ok(r) if r.status().is_success()=>{self.status="Changes saved to NexVault.".into();self.refresh_files();},Ok(r)=>self.status=Self::api_error(r),Err(e)=>self.status=format!("Save failed: {e}")}
     }
 
     fn refresh_files(&mut self) {
@@ -289,7 +337,8 @@ impl NexVaultApp {
                 "name": name,
                 "size": bytes.len(),
                 "content_type": mime,
-                "is_public": false
+                "is_public": false,
+                "folder_id": self.selected_folder
             }))
             .send().map_err(|e| format!("Could not create upload: {e}"))?;
         if !metadata.status().is_success() { return Err(Self::api_error(metadata)); }
@@ -333,7 +382,9 @@ impl NexVaultApp {
         let days: Option<u32> = if self.new_key_days.trim().is_empty() { None } else { self.new_key_days.trim().parse().ok() };
         if !self.new_key_days.trim().is_empty() && days.is_none() { self.status = "Expiration must be a number of days.".into(); return; }
 
-        let mut body = serde_json::json!({ "name": name, "permissions": permissions });
+        let scope_all=self.new_key_scope_all; let file_ids=self.new_key_file_ids.clone(); let folder_ids=self.new_key_folder_ids.clone();
+        if !scope_all && file_ids.is_empty() && folder_ids.is_empty(){self.status="Select at least one file or folder, or choose all files.".into();return;}
+        let mut body = serde_json::json!({ "name": name, "permissions": permissions, "scope_all":scope_all, "file_ids":file_ids, "folder_ids":folder_ids });
         if let Some(days) = days { body["expires_in_days"] = serde_json::json!(days); }
         let response = self.auth_request(reqwest::Method::POST, "/api/v1/keys").json(&body).send();
         match response {
@@ -384,6 +435,8 @@ fn mime_from_name(name: &str) -> &'static str {
 impl eframe::App for NexVaultApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         ctx.set_visuals(egui::Visuals::light());
+        let polled=self.login_rx.as_ref().map(|rx|rx.try_recv());
+        match polled { Some(Ok(result))=>{self.login_rx=None;self.busy=false;match result{Ok(b)=>{self.token=Some(b.token);self.files=b.files;self.keys=b.keys;self.folders=b.folders;self.vault_setup_mode=b.vault_setup_mode;self.password.clear();self.status=format!("Signed in. {} files loaded.",self.files.len());},Err(e)=>self.status=e}},Some(Err(TryRecvError::Disconnected))=>{self.login_rx=None;self.busy=false;self.status="Sign-in task stopped unexpectedly.".into();},Some(Err(TryRecvError::Empty))|None=>{if self.busy{ctx.request_repaint_after(Duration::from_millis(100));}}}
 
         if self.token.is_none() {
             egui::CentralPanel::default().show(ctx, |ui| {
@@ -409,7 +462,7 @@ impl eframe::App for NexVaultApp {
             return;
         }
 
-        egui::SidePanel::left("sidebar").resizable(false).default_width(190.0).show(ctx, |ui| {
+        if self.page != Page::Vault { egui::SidePanel::left("sidebar").resizable(false).default_width(190.0).show(ctx, |ui| {
             ui.add_space(16.0);
             ui.heading("NexVault");
             ui.label("MY CLOUD DRIVE");
@@ -427,9 +480,9 @@ impl eframe::App for NexVaultApp {
                 }
                 ui.label("Connected to NexVault");
             });
-        });
+        }); }
 
-        egui::TopBottomPanel::top("topbar").show(ctx, |ui| {
+        if self.page != Page::Vault { egui::TopBottomPanel::top("topbar").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.heading(match self.page { Page::Files => "My Drive", Page::Vault => "Personal Vault", Page::ApiKeys => "API keys", Page::Settings => "Settings" });
                 ui.add_sized([260.0, 28.0], egui::TextEdit::singleline(&mut self.search).hint_text("Search in Drive"));
@@ -439,15 +492,17 @@ impl eframe::App for NexVaultApp {
                     }
                 });
             });
-        });
+        }); }
 
         egui::CentralPanel::default().show(ctx, |ui| {
             match self.page {
                 Page::Files => {
+                    if let Some(file)=self.editor_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Editing: {}",file.name));if ui.button("Back to Drive").clicked(){self.editor_file=None;}if ui.button("Save changes").clicked(){self.save_editor();}});ui.add(egui::TextEdit::multiline(&mut self.editor_text).code_editor().desired_rows(30).desired_width(f32::INFINITY));} else {
                     ui.horizontal(|ui| {
                         ui.label("Files stored in your private NexVault bucket.");
                         if ui.add_enabled(!self.busy, egui::Button::new("＋ Upload file")).clicked() { self.upload_file(); }
                     });
+                    ui.horizontal(|ui|{ui.label("Folder");egui::ComboBox::from_id_salt("folder_picker").selected_text(self.selected_folder.as_ref().and_then(|id|self.folders.iter().find(|f|&f.id==id).map(|f|f.name.clone())).unwrap_or_else(||"All files".into())).show_ui(ui,|ui|{if ui.selectable_label(self.selected_folder.is_none(),"All files").clicked(){self.selected_folder=None;}for folder in &self.folders{if ui.selectable_label(self.selected_folder.as_ref()==Some(&folder.id),&folder.name).clicked(){self.selected_folder=Some(folder.id.clone());}}});ui.text_edit_singleline(&mut self.new_folder_name);if ui.button("Create folder").clicked(){self.create_folder();}});
                     ui.separator();
                     if self.files.is_empty() {
                         ui.add_space(30.0);
@@ -458,23 +513,27 @@ impl eframe::App for NexVaultApp {
                         egui::ScrollArea::vertical().show(ui, |ui| {
                             egui::Grid::new("files_grid").striped(true).show(ui, |ui| {
                                 ui.strong("Name"); ui.strong("Size"); ui.strong("Visibility"); ui.strong("Status"); ui.strong(""); ui.end_row();
-                                for file in files.into_iter().filter(|f| f.name.to_lowercase().contains(&search)) {
+                                for file in files.into_iter().filter(|f| f.name.to_lowercase().contains(&search) && self.selected_folder.as_ref().map(|id|f.folder_id.as_deref()==Some(id.as_str())).unwrap_or(true)) {
                                     ui.label(&file.name);
                                     ui.label(file.size_text());
                                     ui.label(if file.is_public { "Public" } else { "Private" });
                                     ui.label(if file.uploaded { "Ready" } else { "Uploading" });
-                                    if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Download")).clicked() {
-                                        self.download_file(&file);
-                                    }
+                                    if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Open / Edit")).clicked(){self.open_editor(&file);}
+                                    if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Download")).clicked(){self.download_file(&file);}
+                                    if ui.add_enabled(!self.busy, egui::Button::new("Move here")).clicked(){self.move_file_to_selected_folder(&file.id);}
                                     ui.end_row();
                                 }
                             });
                         });
                     }
+                    }
                 }
                 Page::Vault => {
+                    ui.heading("Personal Vault — Full Workspace");
+                    ui.label("Private workspace. Lock it before leaving.");
+                    ui.separator();
                     if self.vault_token.is_none() {
-                        ui.add_space(35.0);
+                        ui.vertical_centered(|ui|{ui.add_space(60.0);
                         ui.vertical_centered(|ui| {
                             ui.heading("🔒  Personal Vault");
                             ui.label("A private area protected by a separate password.");
@@ -489,7 +548,7 @@ impl eframe::App for NexVaultApp {
                             if ui.button(if self.vault_setup_mode { "I already have a vault — unlock" } else { "Set up a new vault" }).clicked() {
                                 self.vault_setup_mode = !self.vault_setup_mode;
                             }
-                        });
+                        });});
                     } else {
                         ui.horizontal(|ui| {
                             ui.label("Only visible while unlocked. Automatically locks after 15 minutes.");
@@ -521,6 +580,25 @@ impl eframe::App for NexVaultApp {
                             ui.checkbox(&mut self.new_key_write, "Upload files");
                         });
                         ui.horizontal(|ui| { ui.label("Expires in days (blank = never)"); ui.text_edit_singleline(&mut self.new_key_days); });
+                        ui.checkbox(&mut self.new_key_scope_all, "Allow this key to access all files and folders");
+                        if !self.new_key_scope_all {
+                            ui.label("Select allowed files:");
+                            for file in &self.files {
+                                let mut selected = self.new_key_file_ids.contains(&file.id);
+                                if ui.checkbox(&mut selected, &file.name).changed() {
+                                    if selected { self.new_key_file_ids.push(file.id.clone()); }
+                                    else { self.new_key_file_ids.retain(|id| id != &file.id); }
+                                }
+                            }
+                            ui.label("Select allowed folders:");
+                            for folder in &self.folders {
+                                let mut selected = self.new_key_folder_ids.contains(&folder.id);
+                                if ui.checkbox(&mut selected, format!("📁 {}", folder.name)).changed() {
+                                    if selected { self.new_key_folder_ids.push(folder.id.clone()); }
+                                    else { self.new_key_folder_ids.retain(|id| id != &folder.id); }
+                                }
+                            }
+                        }
                         if ui.add_enabled(!self.busy, egui::Button::new("Create API key")).clicked() { self.create_key(); }
                     });
                     if let Some(key) = self.created_key.clone() {
@@ -569,6 +647,7 @@ impl eframe::App for NexVaultApp {
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_maximized(true)
             .with_inner_size([1100.0, 720.0])
             .with_min_inner_size([800.0, 540.0])
             .with_title("NexVault"),

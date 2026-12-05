@@ -9,7 +9,12 @@ Native Rust desktop client for the NexVault API.
 - Private file uploads and downloads
 - API key creation, listing, renaming, and revocation
 - Google Drive-inspired light interface with sidebar and file search
-- Password-protected Personal Vault with 15-minute unlock sessions
+- Password-protected Personal Vault with 15-minute unlock sessions and a dedicated full-workspace view
+- Background sign-in so authentication and initial loading do not freeze the window
+- Folder creation and folder-based file organization
+- In-app text editor for common text formats (`.txt`, `.md`, `.json`, `.html`, `.css`, `.js`, `.ts`, `.rs`, `.toml`, `.xml`, `.csv`, `.yml`, `.yaml`)
+- API keys restricted to selected files and folders, enforced by the backend
+- No file-delete action or file-deletion API; stored objects are retained
 
 The app talks to the NexVault API at `https://nexvault-mu5r.onrender.com`. File bytes are sent through the API; Backblaze credentials are never placed in the desktop app.
 
@@ -46,5 +51,8 @@ desktop\target\release\nexvault-desktop.exe
 - Firebase credentials are entered into the sign-in form. The password is cleared after login; the ID token remains in memory only and is not written to disk.
 - API keys are only displayed immediately after creation. Copy the key and store it securely.
 - The Personal Vault uses a separate password (minimum 8 characters). The server stores a salted scrypt password hash, never the plaintext password. Vault unlock tokens expire after 15 minutes.
-- Apply `migrations/002_personal_vault.sql` to the Render PostgreSQL database before using the Personal Vault.
+- Apply `migrations/002_personal_vault.sql` and `migrations/003_folders_and_key_scopes.sql` to the Render PostgreSQL database before using the Personal Vault, folders, editor, or scoped API keys.
 - Uploads use the API's two-step protocol: create metadata, then PUT the exact raw bytes with Content-Length.
+
+- Text editor saves replace the existing object's current content; Backblaze bucket versioning may retain older object versions according to bucket lifecycle settings.
+- API keys default to access to all files for compatibility. Select specific files/folders when creating a restricted key. A restricted key can upload new files only into a folder explicitly included in its scope.
