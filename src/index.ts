@@ -99,6 +99,8 @@ async function handlePublicShare(req: Request, res: Response, next: NextFunction
 app.get('/api/v1/share/:token', handlePublicShare);
 app.post('/api/v1/share/:token', handlePublicShare);
 
+app.use('/api/v1', requireAuth);
+
 app.use('/api/v1', (req, res, next) => {
   res.on('finish', () => {
     const user = req.user;
