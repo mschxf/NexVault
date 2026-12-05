@@ -16,7 +16,7 @@ Native Rust desktop client for the NexVault API.
 - API keys restricted to selected files and folders, enforced by the backend
 - No file-delete action or file-deletion API; stored objects are retained
 - Storage overview with total file count, used bytes, public/private counts, largest files, and recent uploads
-- Multi-file upload queue with background uploads and byte-level progress reporting
+- Multi-file upload queue with background uploads, byte-level progress, drag-and-drop, and retry for failed uploads
 - Shareable links with optional password, expiration, download limit, and revocation
 - In-app text and image previews; PDFs, audio, and video can be opened with the Windows default application
 - API-key activity history showing endpoint, HTTP method, response status, key name, and timestamp
@@ -63,6 +63,6 @@ desktop\target\release\nexvault-desktop.exe
 - Text editor saves replace the existing object's current content; Backblaze bucket versioning may retain older object versions according to bucket lifecycle settings.
 - API keys default to access to all files for compatibility. Select specific files/folders when creating a restricted key. A restricted key can upload new files only into a folder explicitly included in its scope.
 
-- Upload manager currently handles a multi-file queue with byte progress; pause/resume and retry controls are planned for a later update.
+- Upload manager supports multi-file selection, drag-and-drop, background uploads, byte-level progress, and retrying failed items. Pause/resume is planned for a later update.
 - Text and common image formats are previewed inside NexVault. PDF/audio/video files are downloaded to a temporary file and opened with the Windows default application.
 - API activity records request metadata only. It does not store authorization headers, API key values, or request bodies.
