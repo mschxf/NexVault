@@ -352,6 +352,7 @@ app.post('/api/v1/uploads', async (req, res, next) => {
       : 'application/octet-stream';
     const isPublic = req.body?.is_public === true;
     const folderId = typeof req.body?.folder_id === 'string' ? req.body.folder_id : null;
+    if (req.user!.authType === 'api_key' && !req.user!.scopeAll && (!folderId || !req.user!.folderIds.includes(folderId))) return jsonError(res, 403, 'Scoped API keys can only upload into an explicitly allowed folder');
     if (folderId) {
       const folder = await query('SELECT id FROM folders WHERE id = $1 AND user_id = $2', [folderId, req.user!.uid]);
       if (!folder.rowCount) return jsonError(res, 404, 'Folder not found');
@@ -415,6 +416,7 @@ app.get('/api/v1/files/:id/download', async (req, res, next) => {
     );
     const file = result.rows[0];
     if (!file || !file.uploaded) return jsonError(res, 404, 'File not found');
+    if (!canAccessFile(req, file)) return jsonError(res, 403, 'API key is not scoped to this file or folder');
     if (file.is_vault && !requireVault(req, res)) return;
     await streamDownload(file, res);
   } catch (error) { next(error); }
