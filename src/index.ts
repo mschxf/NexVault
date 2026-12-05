@@ -319,13 +319,14 @@ app.get('/api/v1/files/:id/download', async (req, res, next) => {
   try {
     if (!hasPermission(req, 'files:read')) return jsonError(res, 403, 'Forbidden');
     const result = await query<{
-      object_key: string; name: string; content_type: string; size: string; uploaded: boolean;
+      object_key: string; name: string; content_type: string; size: string; uploaded: boolean; is_vault: boolean;
     }>(
-      'SELECT object_key, name, content_type, size, uploaded FROM files WHERE id = $1 AND user_id = $2 LIMIT 1',
+      'SELECT object_key, name, content_type, size, uploaded, is_vault FROM files WHERE id = $1 AND user_id = $2 LIMIT 1',
       [req.params.id, req.user!.uid]
     );
     const file = result.rows[0];
     if (!file || !file.uploaded) return jsonError(res, 404, 'File not found');
+    if (file.is_vault && !requireVault(req, res)) return;
     await streamDownload(file, res);
   } catch (error) { next(error); }
 });
