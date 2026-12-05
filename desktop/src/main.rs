@@ -274,6 +274,17 @@ impl NexVaultApp {
     fn refresh_folders(&mut self) {
         if let Ok(r)=self.auth_request(reqwest::Method::GET,"/api/v1/folders").send(){if r.status().is_success(){if let Ok(v)=r.json::<FoldersResponse>(){self.folders=v.folders;}}}
     }
+    fn move_file_to_selected_folder(&mut self, file_id: &str) {
+        let response = self.auth_request(reqwest::Method::PATCH, &format!("/api/v1/files/{file_id}/folder"))
+            .json(&serde_json::json!({"folder_id": self.selected_folder}))
+            .send();
+        match response {
+            Ok(r) if r.status().is_success() => { self.status = "File moved.".into(); self.refresh_files(); }
+            Ok(r) => self.status = Self::api_error(r),
+            Err(e) => self.status = format!("Move failed: {e}"),
+        }
+    }
+
     fn open_editor(&mut self,file:&CloudFile) {
         let ext=file.name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
         if !matches!(ext.as_str(),"txt"|"md"|"json"|"html"|"css"|"js"|"ts"|"rs"|"toml"|"xml"|"csv"|"yml"|"yaml"){self.status="This file type is not supported by the text editor.".into();return;}
@@ -509,6 +520,7 @@ impl eframe::App for NexVaultApp {
                                     ui.label(if file.uploaded { "Ready" } else { "Uploading" });
                                     if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Open / Edit")).clicked(){self.open_editor(&file);}
                                     if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Download")).clicked(){self.download_file(&file);}
+                                    if ui.add_enabled(!self.busy, egui::Button::new("Move here")).clicked(){self.move_file_to_selected_folder(&file.id);}
                                     ui.end_row();
                                 }
                             });
