@@ -28,6 +28,7 @@ app.use(cors({
   maxAge: 86400
 }));
 app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false, limit: '4kb' }));
 
 const jsonError = (res: Response, status: number, error: string) => res.status(status).json({ error });
 const keyHash = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
@@ -66,7 +67,52 @@ app.get('/api/v1/public/:id', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// Public share links are opaque, revocable tokens; file IDs are never exposed in the URL.
+async function handlePublicShare(req: Request, res: Response, next: NextFunction) {
+  try {
+    const tokenHash = keyHash(req.params.token);
+    const result = await query<{id:string;object_key:string;name:string;content_type:string;size:string;uploaded:boolean;password_salt:string|null;password_hash:string|null;expires_at:string|null;max_downloads:number|null;download_count:number}>(
+      `SELECT s.id, f.object_key, f.name, f.content_type, f.size, f.uploaded, s.password_salt, s.password_hash, s.expires_at, s.max_downloads, s.download_count
+       FROM share_links s JOIN files f ON f.id = s.file_id
+       WHERE s.token_hash = $1 AND s.revoked = FALSE AND f.uploaded = TRUE AND f.is_vault = FALSE LIMIT 1`, [tokenHash]);
+    const share = result.rows[0];
+    if (!share) return jsonError(res, 404, 'Share link not found');
+    if (share.expires_at && Number(share.expires_at) < Date.now()) return jsonError(res, 410, 'Share link expired');
+    if (share.max_downloads !== null && share.download_count >= share.max_downloads) return jsonError(res, 410, 'Share download limit reached');
+    if (share.password_hash) {
+      const password = req.header('x-share-password') || req.body?.password || '';
+      if (!password && req.method === 'GET') {
+        res.type('html').send(`<!doctype html><html><head><meta name="viewport" content="width=device-width"><title>NexVault shared file</title></head><body style="font-family:Arial;max-width:420px;margin:12vh auto;padding:24px"><h2>Protected NexVault link</h2><p>Enter the password provided by the sender.</p><form method="post" action="/api/v1/share/${encodeURIComponent(req.params.token)}"><input name="password" type="password" required minlength="8" style="box-sizing:border-box;width:100%;padding:12px;margin:12px 0"><button style="padding:12px 20px">Download file</button></form></body></html>`);
+        return;
+      }
+      const actual = Buffer.from(vaultPasswordHash(String(password), share.password_salt || ''), 'hex');
+      const expected = Buffer.from(share.password_hash, 'hex');
+      if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return jsonError(res, 401, 'Incorrect share password');
+    }
+    const updated = await query(
+      'UPDATE share_links SET download_count = download_count + 1 WHERE id = $1 AND revoked = FALSE AND (max_downloads IS NULL OR download_count < max_downloads) RETURNING id',
+      [share.id]);
+    if (!updated.rowCount) return jsonError(res, 410, 'Share download limit reached');
+    await streamDownload(share, res, 'attachment');
+  } catch (error) { next(error); }
+}
+app.get('/api/v1/share/:token', handlePublicShare);
+app.post('/api/v1/share/:token', handlePublicShare);
+
 app.use('/api/v1', requireAuth);
+
+app.use('/api/v1', (req, res, next) => {
+  res.on('finish', () => {
+    const user = req.user;
+    if (user?.authType === 'api_key' && user.apiKeyId && req.path !== '/activity') {
+      void query('INSERT INTO api_activity (id, api_key_id, user_id, method, endpoint, status_code, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [randomUUID(), user.apiKeyId, user.uid, req.method, req.path.slice(0, 240), res.statusCode, Date.now()])
+        .catch(error => console.error('API activity log failed:', error));
+    }
+  });
+  next();
+});
+
 
 
 app.get('/api/v1/vault/status', async (req, res, next) => {
@@ -197,6 +243,96 @@ app.patch('/api/v1/files/:id/content', async (req, res, next) => {
     await query('UPDATE files SET size = $1, content_type = $2 WHERE id = $3 AND user_id = $4', [bytes.length, 'text/plain; charset=utf-8', req.params.id, req.user!.uid]);
     res.json({ success: true, size: bytes.length });
   } catch (error) { next(error); }
+});
+
+// Storage dashboard summary.
+app.get('/api/v1/dashboard', async (req, res, next) => {
+  try {
+    if (!hasPermission(req, 'files:read')) return jsonError(res, 403, 'Forbidden');
+    const [summary, largest, recent] = await Promise.all([
+      query<{file_count:string;total_bytes:string;public_count:string;private_count:string}>(
+        'SELECT COUNT(*)::text AS file_count, COALESCE(SUM(size),0)::text AS total_bytes, COUNT(*) FILTER (WHERE is_public)::text AS public_count, COUNT(*) FILTER (WHERE NOT is_public)::text AS private_count FROM files WHERE user_id=$1 AND is_vault=FALSE AND uploaded=TRUE', [req.user!.uid]),
+      query('SELECT id,name,size,content_type,created_at FROM files WHERE user_id=$1 AND is_vault=FALSE AND uploaded=TRUE ORDER BY size DESC LIMIT 5',[req.user!.uid]),
+      query('SELECT id,name,size,content_type,created_at FROM files WHERE user_id=$1 AND is_vault=FALSE AND uploaded=TRUE ORDER BY created_at DESC LIMIT 8',[req.user!.uid])
+    ]);
+    res.json({summary:summary.rows[0],largest:largest.rows,recent:recent.rows});
+  } catch(error){next(error);}
+});
+
+// Star and unstar files or folders.
+app.get('/api/v1/stars', async(req,res,next)=>{
+  try {
+    if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');
+    const result=await query('SELECT item_type,item_id,created_at FROM starred_items WHERE user_id=$1 ORDER BY created_at DESC',[req.user!.uid]);
+    res.json({stars:result.rows});
+  }catch(error){next(error);}
+});
+app.post('/api/v1/stars', async(req,res,next)=>{
+  try {
+    if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');
+    const type=req.body?.item_type;
+    const id=typeof req.body?.item_id==='string'?req.body.item_id:'';
+    if(!['file','folder'].includes(type)||!id) return jsonError(res,400,'item_type and item_id are required');
+    const table=type==='file'?'files':'folders';
+    const owned=await query(`SELECT id FROM ${table} WHERE id=$1 AND user_id=$2 ${type==='file'?'AND is_vault=FALSE':''}`,[id,req.user!.uid]);
+    if(!owned.rowCount) return jsonError(res,404,'Item not found');
+    await query('INSERT INTO starred_items(user_id,item_type,item_id,created_at) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,item_type,item_id) DO NOTHING',[req.user!.uid,type,id,Date.now()]);
+    res.status(201).json({success:true});
+  }catch(error){next(error);}
+});
+app.delete('/api/v1/stars/:type/:id',async(req,res,next)=>{
+  try{
+    if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');
+    if(!['file','folder'].includes(req.params.type))return jsonError(res,400,'Invalid item type');
+    await query('DELETE FROM starred_items WHERE user_id=$1 AND item_type=$2 AND item_id=$3',[req.user!.uid,req.params.type,req.params.id]);
+    res.json({success:true});
+  }catch(error){next(error);}
+});
+
+// API key request history (only requests authenticated by an API key are recorded).
+app.get('/api/v1/activity',async(req,res,next)=>{
+  try{
+    if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');
+    const result=await query(
+      `SELECT a.id,a.method,a.endpoint,a.status_code,a.created_at,k.name AS key_name
+       FROM api_activity a JOIN api_keys k ON k.id=a.api_key_id
+       WHERE a.user_id=$1 ORDER BY a.created_at DESC LIMIT 250`,[req.user!.uid]);
+    res.json({activity:result.rows});
+  }catch(error){next(error);}
+});
+
+// Create and revoke expiring/password-protected share links.
+app.post('/api/v1/files/:id/shares',async(req,res,next)=>{
+  try{
+    if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');
+    const file=await query('SELECT id,name,is_vault,uploaded FROM files WHERE id=$1 AND user_id=$2',[req.params.id,req.user!.uid]);
+    if(!file.rowCount||file.rows[0].is_vault||!file.rows[0].uploaded)return jsonError(res,404,'File not found');
+    const days=req.body?.expires_in_days===undefined?7:Number(req.body.expires_in_days);
+    const max=req.body?.max_downloads===undefined||req.body.max_downloads===null?null:Number(req.body.max_downloads);
+    const password=typeof req.body?.password==='string'?req.body.password:'';
+    if(!Number.isInteger(days)||days<1||days>365)return jsonError(res,400,'Expiration must be 1 to 365 days');
+    if(max!==null&&(!Number.isInteger(max)||max<1||max>100000))return jsonError(res,400,'Download limit must be 1 to 100000');
+    if(password&&password.length<8)return jsonError(res,400,'Share password must be at least 8 characters');
+    const token=randomBytes(32).toString('base64url');
+    const salt=password?randomBytes(16).toString('hex'):null;
+    const id=randomUUID();
+    await query('INSERT INTO share_links(id,file_id,user_id,token_hash,password_salt,password_hash,expires_at,max_downloads,download_count,revoked,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,0,FALSE,$9)',
+      [id,req.params.id,req.user!.uid,keyHash(token),salt,password?scryptSync(password,salt!,64).toString('hex'):null,Date.now()+days*86400000,max,Date.now()]);
+    res.status(201).json({id,url:`https://nexvault-mu5r.onrender.com/api/v1/share/${token}`,expires_at:Date.now()+days*86400000,max_downloads:max});
+  }catch(error){next(error);}
+});
+app.get('/api/v1/shares',async(req,res,next)=>{
+  try{
+    const result=await query('SELECT s.id,f.name,s.expires_at,s.max_downloads,s.download_count,s.revoked,s.created_at,(s.password_hash IS NOT NULL) AS password_protected FROM share_links s JOIN files f ON f.id=s.file_id WHERE s.user_id=$1 ORDER BY s.created_at DESC',[req.user!.uid]);
+    res.json({shares:result.rows});
+  }catch(error){next(error);}
+});
+app.delete('/api/v1/shares/:id',async(req,res,next)=>{
+  try{
+    const result=await query('UPDATE share_links SET revoked=TRUE WHERE id=$1 AND user_id=$2 AND revoked=FALSE RETURNING id',[req.params.id,req.user!.uid]);
+    if(!result.rowCount)return jsonError(res,404,'Share link not found');
+    res.json({success:true});
+  }catch(error){next(error);}
 });
 
 app.get('/api/v1/account', (req, res) => {
@@ -421,20 +557,21 @@ app.get('/api/v1/files/:id/download', async (req, res, next) => {
     if (!file || !file.uploaded) return jsonError(res, 404, 'File not found');
     if (!canAccessFile(req, file)) return jsonError(res, 403, 'API key is not scoped to this file or folder');
     if (file.is_vault && !requireVault(req, res)) return;
-    await streamDownload(file, res);
+    await streamDownload(file, res, req.query.inline === 'true' ? 'inline' : 'attachment');
   } catch (error) { next(error); }
 });
 
 async function streamDownload(
   file: { object_key: string; name: string; content_type: string; size: string },
-  res: Response
+  res: Response,
+  disposition: 'attachment' | 'inline' = 'attachment'
 ) {
   const object = await getObject(file.object_key);
   if (!object.Body) throw new Error('B2 returned an empty file body');
   res.status(200);
   res.setHeader('Content-Type', file.content_type || object.ContentType || 'application/octet-stream');
   res.setHeader('Content-Length', String(object.ContentLength ?? file.size));
-  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`);
+  res.setHeader('Content-Disposition', `${disposition}; filename*=UTF-8''${encodeURIComponent(file.name)}`);
   res.setHeader('Cache-Control', 'private, no-store');
   (object.Body as Readable).on('error', error => res.destroy(error)).pipe(res);
 }
