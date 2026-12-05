@@ -192,7 +192,7 @@ app.patch('/api/v1/files/:id/content', async (req, res, next) => {
     const file = result.rows[0];
     if (!file || file.is_vault) return jsonError(res, 404, 'File not found');
     if (!canAccessFile(req, file)) return jsonError(res, 403, 'API key is not scoped to this file or folder');
-    await uploadObject(file.object_key, Readable.from(bytes), bytes.length, file.content_type || 'text/plain');
+    await uploadObject(file.object_key, Readable.from([bytes]), bytes.length, file.content_type || 'text/plain');
     await query('UPDATE files SET size = $1, content_type = $2 WHERE id = $3 AND user_id = $4', [bytes.length, 'text/plain; charset=utf-8', req.params.id, req.user!.uid]);
     res.json({ success: true, size: bytes.length });
   } catch (error) { next(error); }
