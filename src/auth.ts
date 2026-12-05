@@ -10,6 +10,7 @@ export type AuthUser = {
   scopeAll: boolean;
   fileIds: string[];
   folderIds: string[];
+  apiKeyId?: string;
 };
 
 declare global {
@@ -36,9 +37,10 @@ async function authenticateBearer(token: string): Promise<AuthUser | null> {
       scope_all: boolean;
       file_ids: string[];
       folder_ids: string[];
+      id: string;
       revoked: boolean;
     }>(
-      'SELECT user_id, permissions, expires_at, revoked, scope_all, file_ids, folder_ids FROM api_keys WHERE key_hash = $1 LIMIT 1',
+      'SELECT id, user_id, permissions, expires_at, revoked, scope_all, file_ids, folder_ids FROM api_keys WHERE key_hash = $1 LIMIT 1',
       [hashKey(token)]
     );
     const key = result.rows[0];
@@ -50,7 +52,8 @@ async function authenticateBearer(token: string): Promise<AuthUser | null> {
       permissions: Array.isArray(key.permissions) ? key.permissions : [],
       scopeAll: key.scope_all !== false,
       fileIds: Array.isArray(key.file_ids) ? key.file_ids : [],
-      folderIds: Array.isArray(key.folder_ids) ? key.folder_ids : []
+      folderIds: Array.isArray(key.folder_ids) ? key.folder_ids : [],
+      apiKeyId: key.id
     };
   }
 
