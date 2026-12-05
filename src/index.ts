@@ -28,6 +28,7 @@ app.use(cors({
   maxAge: 86400
 }));
 app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false, limit: '4kb' }));
 
 const jsonError = (res: Response, status: number, error: string) => res.status(status).json({ error });
 const keyHash = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
@@ -67,7 +68,7 @@ app.get('/api/v1/public/:id', async (req, res, next) => {
 });
 
 // Public share links are opaque, revocable tokens; file IDs are never exposed in the URL.
-app.get('/api/v1/share/:token', async (req, res, next) => {
+async function handlePublicShare(req: Request, res: Response, next: NextFunction) {
   try {
     const tokenHash = keyHash(req.params.token);
     const result = await query<{id:string;object_key:string;name:string;content_type:string;size:string;uploaded:boolean;password_salt:string|null;password_hash:string|null;expires_at:string|null;max_downloads:number|null;download_count:number}>(
@@ -79,20 +80,24 @@ app.get('/api/v1/share/:token', async (req, res, next) => {
     if (share.expires_at && Number(share.expires_at) < Date.now()) return jsonError(res, 410, 'Share link expired');
     if (share.max_downloads !== null && share.download_count >= share.max_downloads) return jsonError(res, 410, 'Share download limit reached');
     if (share.password_hash) {
-      const password = req.header('x-share-password') || '';
-      const actual = Buffer.from(vaultPasswordHash(password, share.password_salt || ''), 'hex');
+      const password = req.header('x-share-password') || req.body?.password || '';
+      if (!password && req.method === 'GET') {
+        res.type('html').send(`<!doctype html><html><head><meta name="viewport" content="width=device-width"><title>NexVault shared file</title></head><body style="font-family:Arial;max-width:420px;margin:12vh auto;padding:24px"><h2>Protected NexVault link</h2><p>Enter the password provided by the sender.</p><form method="post" action="/api/v1/share/${encodeURIComponent(req.params.token)}"><input name="password" type="password" required minlength="8" style="box-sizing:border-box;width:100%;padding:12px;margin:12px 0"><button style="padding:12px 20px">Download file</button></form></body></html>`);
+        return;
+      }
+      const actual = Buffer.from(vaultPasswordHash(String(password), share.password_salt || ''), 'hex');
       const expected = Buffer.from(share.password_hash, 'hex');
-      if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return jsonError(res, 401, 'A valid share password is required');
+      if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return jsonError(res, 401, 'Incorrect share password');
     }
     const updated = await query(
       'UPDATE share_links SET download_count = download_count + 1 WHERE id = $1 AND revoked = FALSE AND (max_downloads IS NULL OR download_count < max_downloads) RETURNING id',
       [share.id]);
     if (!updated.rowCount) return jsonError(res, 410, 'Share download limit reached');
-    await streamDownload(share, res, 'inline');
+    await streamDownload(share, res, 'attachment');
   } catch (error) { next(error); }
-});
-
-app.use('/api/v1', requireAuth);
+}
+app.get('/api/v1/share/:token', handlePublicShare);
+app.post('/api/v1/share/:token', handlePublicShare);
 
 app.use('/api/v1', (req, res, next) => {
   res.on('finish', () => {
@@ -307,7 +312,7 @@ app.post('/api/v1/files/:id/shares',async(req,res,next)=>{
     const id=randomUUID();
     await query('INSERT INTO share_links(id,file_id,user_id,token_hash,password_salt,password_hash,expires_at,max_downloads,download_count,revoked,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,0,FALSE,$9)',
       [id,req.params.id,req.user!.uid,keyHash(token),salt,password?scryptSync(password,salt!,64).toString('hex'):null,Date.now()+days*86400000,max,Date.now()]);
-    res.status(201).json({id,url:`${req.protocol}://${req.get('host')}/api/v1/share/${token}`,expires_at:Date.now()+days*86400000,max_downloads:max});
+    res.status(201).json({id,url:`https://nexvault-mu5r.onrender.com/api/v1/share/${token}`,expires_at:Date.now()+days*86400000,max_downloads:max});
   }catch(error){next(error);}
 });
 app.get('/api/v1/shares',async(req,res,next)=>{
