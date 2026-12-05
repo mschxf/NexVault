@@ -53,14 +53,13 @@ app.get('/health', (_req, res) => res.json({ status: 'online', service: 'NexVaul
 app.get('/api/v1/public/:id', async (req, res, next) => {
   try {
     const result = await query<{
-      object_key: string; name: string; content_type: string; size: string; uploaded: boolean; is_vault: boolean; id: string; folder_id: string | null;
+      object_key: string; name: string; content_type: string; size: string; uploaded: boolean; is_vault: boolean;
     }>(
       'SELECT object_key, name, content_type, size, uploaded, is_vault FROM files WHERE id = $1 AND is_public = TRUE LIMIT 1',
       [req.params.id]
     );
     const file = result.rows[0];
     if (!file || !file.uploaded) return jsonError(res, 404, 'File not found');
-    if (!canAccessFile(req, file)) return jsonError(res, 403, 'API key is not scoped to this file or folder');
     if (file.is_vault && !requireVault(req, res)) return;
     await streamDownload(file, res);
   } catch (error) { next(error); }
@@ -229,6 +228,8 @@ app.post('/api/v1/keys', async (req, res, next) => {
     const fileIds = Array.isArray(req.body?.file_ids) ? req.body.file_ids.filter((v: unknown) => typeof v === 'string').slice(0, 500) : [];
     const folderIds = Array.isArray(req.body?.folder_ids) ? req.body.folder_ids.filter((v: unknown) => typeof v === 'string').slice(0, 500) : [];
     if (!scopeAll && fileIds.length === 0 && folderIds.length === 0) return jsonError(res, 400, 'Select at least one file or folder, or enable access to all files');
+    if (fileIds.length) { const owned = await query('SELECT id FROM files WHERE user_id = $1 AND is_vault = FALSE AND id = ANY($2::text[])', [req.user!.uid, fileIds]); if (owned.rowCount !== fileIds.length) return jsonError(res, 400, 'One or more selected files are invalid'); }
+    if (folderIds.length) { const owned = await query('SELECT id FROM folders WHERE user_id = $1 AND id = ANY($2::text[])', [req.user!.uid, folderIds]); if (owned.rowCount !== folderIds.length) return jsonError(res, 400, 'One or more selected folders are invalid'); }
     const id = randomUUID();
     const apiKey = `nv_${randomUUID().replace(/-/g, '')}${randomUUID().replace(/-/g, '')}`;
     await query(
