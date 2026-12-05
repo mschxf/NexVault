@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import { randomUUID, createHash } from 'node:crypto';
+import { randomUUID, createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 import type { Readable } from 'node:stream';
 import { query, pool } from './database.js';
@@ -31,6 +31,17 @@ app.use(express.json({ limit: '1mb' }));
 
 const jsonError = (res: Response, status: number, error: string) => res.status(status).json({ error });
 const keyHash = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
+const vaultSessions = new Map<string, { uid: string; expires: number }>();
+const vaultPasswordHash = (password: string, salt: string) => scryptSync(password, salt, 64).toString('hex');
+function requireVault(req: Request, res: Response): boolean {
+  const token = req.header('x-vault-token') || '';
+  const session = vaultSessions.get(token);
+  if (!session || session.expires < Date.now() || session.uid !== req.user?.uid) {
+    jsonError(res, 423, 'Personal Vault is locked. Unlock it first.');
+    return false;
+  }
+  return true;
+}
 
 app.get('/health', (_req, res) => res.json({ status: 'online', service: 'NexVault API' }));
 
@@ -38,18 +49,76 @@ app.get('/health', (_req, res) => res.json({ status: 'online', service: 'NexVaul
 app.get('/api/v1/public/:id', async (req, res, next) => {
   try {
     const result = await query<{
-      object_key: string; name: string; content_type: string; size: string; uploaded: boolean;
+      object_key: string; name: string; content_type: string; size: string; uploaded: boolean; is_vault: boolean;
     }>(
-      'SELECT object_key, name, content_type, size, uploaded FROM files WHERE id = $1 AND is_public = TRUE LIMIT 1',
+      'SELECT object_key, name, content_type, size, uploaded, is_vault FROM files WHERE id = $1 AND is_public = TRUE LIMIT 1',
       [req.params.id]
     );
     const file = result.rows[0];
     if (!file || !file.uploaded) return jsonError(res, 404, 'File not found');
+    if (file.is_vault && !requireVault(req, res)) return;
     await streamDownload(file, res);
   } catch (error) { next(error); }
 });
 
 app.use('/api/v1', requireAuth);
+
+
+app.post('/api/v1/vault/setup', async (req, res, next) => {
+  try {
+    if (req.user!.authType !== 'firebase') return jsonError(res, 403, 'Firebase login required');
+    const password = req.body?.password;
+    if (typeof password !== 'string' || password.length < 8 || password.length > 128) return jsonError(res, 400, 'Vault password must be 8 to 128 characters');
+    const existing = await query('SELECT user_id FROM vault_credentials WHERE user_id = $1 LIMIT 1', [req.user!.uid]);
+    if (existing.rowCount) return jsonError(res, 409, 'Personal Vault is already set up');
+    const salt = randomBytes(16).toString('hex');
+    await query('INSERT INTO vault_credentials (user_id, salt, password_hash, created_at) VALUES ($1, $2, $3, $4)',
+      [req.user!.uid, salt, vaultPasswordHash(password, salt), Date.now()]);
+    res.status(201).json({ success: true });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/v1/vault/unlock', async (req, res, next) => {
+  try {
+    if (req.user!.authType !== 'firebase') return jsonError(res, 403, 'Firebase login required');
+    const password = req.body?.password;
+    if (typeof password !== 'string' || password.length > 128) return jsonError(res, 400, 'Invalid vault password');
+    const result = await query<{ salt: string; password_hash: string }>('SELECT salt, password_hash FROM vault_credentials WHERE user_id = $1 LIMIT 1', [req.user!.uid]);
+    const credential = result.rows[0];
+    if (!credential) return jsonError(res, 404, 'Personal Vault has not been set up');
+    const actual = Buffer.from(vaultPasswordHash(password, credential.salt), 'hex');
+    const expected = Buffer.from(credential.password_hash, 'hex');
+    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return jsonError(res, 401, 'Incorrect vault password');
+    const token = randomBytes(32).toString('hex');
+    vaultSessions.set(token, { uid: req.user!.uid, expires: Date.now() + 15 * 60 * 1000 });
+    res.json({ vault_token: token, expires_in: 900 });
+  } catch (error) { next(error); }
+});
+
+app.get('/api/v1/vault/files', async (req, res, next) => {
+  try {
+    if (!requireVault(req, res)) return;
+    const result = await query('SELECT id, name, content_type, size, is_public, created_at, uploaded FROM files WHERE user_id = $1 AND is_vault = TRUE ORDER BY created_at DESC', [req.user!.uid]);
+    res.json({ files: result.rows });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/v1/vault/uploads', async (req, res, next) => {
+  try {
+    if (!requireVault(req, res)) return;
+    if (!hasPermission(req, 'files:write')) return jsonError(res, 403, 'Forbidden');
+    const name = req.body?.name;
+    if (typeof name !== 'string' || !name.trim() || name.length > 255) return jsonError(res, 400, 'Invalid file name');
+    const size = Number(req.body?.size);
+    if (!Number.isSafeInteger(size) || size < 0 || size > 5000000000) return jsonError(res, 400, 'Invalid file size');
+    const id = randomUUID();
+    const objectKey = req.user!.uid + '/vault/' + id;
+    const contentType = typeof req.body?.content_type === 'string' ? req.body.content_type.slice(0, 150) : 'application/octet-stream';
+    await query('INSERT INTO files (id, user_id, name, object_key, content_type, size, is_public, created_at, uploaded, is_vault) VALUES ($1,$2,$3,$4,$5,$6,FALSE,$7,FALSE,TRUE)',
+      [id, req.user!.uid, name.trim(), objectKey, contentType, size, Date.now()]);
+    res.status(201).json({ file_id: id, upload_endpoint: '/api/v1/files/' + id + '/content', method: 'PUT' });
+  } catch (error) { next(error); }
+});
 
 app.get('/api/v1/account', (req, res) => {
   res.json({ uid: req.user!.uid, authentication: req.user!.authType });
@@ -175,7 +244,7 @@ app.get('/api/v1/files', async (req, res, next) => {
     if (!hasPermission(req, 'files:read')) return jsonError(res, 403, 'Forbidden');
     const result = await query(
       `SELECT id, name, content_type, size, is_public, created_at, uploaded
-       FROM files WHERE user_id = $1 ORDER BY created_at DESC`,
+       FROM files WHERE user_id = $1 AND is_vault = FALSE ORDER BY created_at DESC`,
       [req.user!.uid]
     );
     res.json({ files: result.rows });
@@ -221,13 +290,14 @@ app.put('/api/v1/files/:id/content', async (req, res, next) => {
   try {
     if (!hasPermission(req, 'files:write')) return jsonError(res, 403, 'Forbidden');
     const result = await query<{
-      id: string; object_key: string; size: string; content_type: string; uploaded: boolean;
+      id: string; object_key: string; size: string; content_type: string; uploaded: boolean; is_vault: boolean;
     }>(
-      'SELECT id, object_key, size, content_type, uploaded FROM files WHERE id = $1 AND user_id = $2 LIMIT 1',
+      'SELECT id, object_key, size, content_type, uploaded, is_vault FROM files WHERE id = $1 AND user_id = $2 LIMIT 1',
       [req.params.id, req.user!.uid]
     );
     const file = result.rows[0];
     if (!file) return jsonError(res, 404, 'File not found');
+    if (file.is_vault && !requireVault(req, res)) return;
     if (file.uploaded) return jsonError(res, 409, 'File has already been uploaded');
     const contentLength = Number(req.header('content-length'));
     if (!Number.isSafeInteger(contentLength) || contentLength !== Number(file.size)) {
