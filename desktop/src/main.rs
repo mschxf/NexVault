@@ -2,7 +2,7 @@
 
 use eframe::egui;
 use reqwest::blocking::Client;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::{fs, path::PathBuf};
 
 const API_BASE: &str = "https://nexvault-mu5r.onrender.com";
@@ -453,10 +453,12 @@ impl eframe::App for NexVaultApp {
                         ui.add_space(30.0);
                         ui.vertical_centered(|ui| { ui.heading("No files yet"); ui.label("Upload a file to get started."); });
                     } else {
+                        let search = self.search.to_lowercase();
+                        let files = self.files.clone();
                         egui::ScrollArea::vertical().show(ui, |ui| {
                             egui::Grid::new("files_grid").striped(true).show(ui, |ui| {
                                 ui.strong("Name"); ui.strong("Size"); ui.strong("Visibility"); ui.strong("Status"); ui.strong(""); ui.end_row();
-                                for file in self.files.clone().into_iter().filter(|f| f.name.to_lowercase().contains(&self.search.to_lowercase())) {
+                                for file in files.into_iter().filter(|f| f.name.to_lowercase().contains(&search)) {
                                     ui.label(&file.name);
                                     ui.label(file.size_text());
                                     ui.label(if file.is_public { "Public" } else { "Private" });
@@ -495,9 +497,11 @@ impl eframe::App for NexVaultApp {
                             if ui.button("Lock now").clicked() { self.vault_token = None; self.vault_files.clear(); self.status = "Personal Vault locked.".into(); }
                         });
                         ui.separator();
+                        let search = self.search.to_lowercase();
+                        let files = self.vault_files.clone();
                         egui::Grid::new("vault_grid").striped(true).show(ui, |ui| {
                             ui.strong("Name"); ui.strong("Size"); ui.strong("Status"); ui.strong(""); ui.end_row();
-                            for file in self.vault_files.clone().into_iter().filter(|f| f.name.to_lowercase().contains(&self.search.to_lowercase())) {
+                            for file in files.into_iter().filter(|f| f.name.to_lowercase().contains(&search)) {
                                 ui.label(&file.name); ui.label(file.size_text()); ui.label(if file.uploaded { "Ready" } else { "Uploading" });
                                 if ui.button("Download").clicked() { self.download_vault_file(&file); }
                                 ui.end_row();
