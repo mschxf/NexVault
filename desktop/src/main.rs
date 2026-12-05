@@ -9,7 +9,7 @@ const API_BASE: &str = "https://nexvault-mu5r.onrender.com";
 const FIREBASE_API_KEY: &str = "AIzaSyCVsO9OcmEdr7ZwxUvUfie1TMotLMT08f0";
 
 #[derive(Clone, Copy, PartialEq)]
-enum Page { Files, Vault, ApiKeys, Settings }
+enum Page { Dashboard, Files, Starred, Shares, Activity, Vault, ApiKeys, Settings }
 
 #[derive(Clone, Deserialize)]
 struct CloudFile {
@@ -96,6 +96,16 @@ struct NexVaultApp {
     new_key_scope_all: bool,
     new_key_file_ids: Vec<String>,
     new_key_folder_ids: Vec<String>,
+    dashboard: serde_json::Value,
+    stars: Vec<serde_json::Value>,
+    shares: Vec<serde_json::Value>,
+    activity: Vec<serde_json::Value>,
+    share_days: String,
+    share_limit: String,
+    share_password: String,
+    created_share_url: Option<String>,
+    preview_file: Option<CloudFile>,
+    preview_text: String,
 }
 
 impl Default for NexVaultApp {
@@ -129,6 +139,16 @@ impl Default for NexVaultApp {
             new_key_scope_all: true,
             new_key_file_ids: Vec::new(),
             new_key_folder_ids: Vec::new(),
+            dashboard: serde_json::json!({}),
+            stars: Vec::new(),
+            shares: Vec::new(),
+            activity: Vec::new(),
+            share_days: "7".into(),
+            share_limit: String::new(),
+            share_password: String::new(),
+            created_share_url: None,
+            preview_file: None,
+            preview_text: String::new(),
         }
     }
 }
@@ -264,6 +284,57 @@ impl NexVaultApp {
             })();
             let _=tx.send(result);
         });
+    }
+
+    fn refresh_dashboard(&mut self) {
+        if let Ok(r)=self.auth_request(reqwest::Method::GET,"/api/v1/dashboard").send(){if r.status().is_success(){if let Ok(v)=r.json(){self.dashboard=v;}}}
+    }
+    fn refresh_stars(&mut self) {
+        if let Ok(r)=self.auth_request(reqwest::Method::GET,"/api/v1/stars").send(){if r.status().is_success(){if let Ok(v)=r.json::<serde_json::Value>(){self.stars=v["stars"].as_array().cloned().unwrap_or_default();}}}
+    }
+    fn refresh_shares(&mut self) {
+        if let Ok(r)=self.auth_request(reqwest::Method::GET,"/api/v1/shares").send(){if r.status().is_success(){if let Ok(v)=r.json::<serde_json::Value>(){self.shares=v["shares"].as_array().cloned().unwrap_or_default();}}}
+    }
+    fn refresh_activity(&mut self) {
+        if let Ok(r)=self.auth_request(reqwest::Method::GET,"/api/v1/activity").send(){if r.status().is_success(){if let Ok(v)=r.json::<serde_json::Value>(){self.activity=v["activity"].as_array().cloned().unwrap_or_default();}}}
+    }
+    fn is_starred(&self, kind:&str, id:&str)->bool {
+        self.stars.iter().any(|v|v["item_type"].as_str()==Some(kind)&&v["item_id"].as_str()==Some(id))
+    }
+    fn toggle_star(&mut self, kind:&str, id:&str) {
+        let (method,path)=if self.is_starred(kind,id){(reqwest::Method::DELETE,format!("/api/v1/stars/{kind}/{id}"))}else{(reqwest::Method::POST,"/api/v1/stars".into())};
+        let mut req=self.auth_request(method,&path);
+        if path=="/api/v1/stars"{req=req.json(&serde_json::json!({"item_type":kind,"item_id":id}));}
+        match req.send(){Ok(r) if r.status().is_success()=>self.refresh_stars(),Ok(r)=>self.status=Self::api_error(r),Err(e)=>self.status=format!("Star action failed: {e}")}
+    }
+    fn create_share(&mut self,file:&CloudFile) {
+        let days=self.share_days.trim().parse::<u32>().unwrap_or(7);
+        let limit=if self.share_limit.trim().is_empty(){None}else{self.share_limit.trim().parse::<u32>().ok()};
+        if !self.share_limit.trim().is_empty()&&limit.is_none(){self.status="Download limit must be a number.".into();return;}
+        let mut body=serde_json::json!({"expires_in_days":days,"password":self.share_password});
+        if let Some(v)=limit{body["max_downloads"]=serde_json::json!(v);}
+        match self.auth_request(reqwest::Method::POST,&format!("/api/v1/files/{}/shares",file.id)).json(&body).send(){
+            Ok(r) if r.status().is_success()=>match r.json::<serde_json::Value>(){Ok(v)=>{self.created_share_url=v["url"].as_str().map(str::to_owned);self.refresh_shares();self.status="Share link created.".into();},Err(e)=>self.status=e.to_string()},
+            Ok(r)=>self.status=Self::api_error(r),Err(e)=>self.status=format!("Share creation failed: {e}")
+        }
+    }
+    fn revoke_share(&mut self,id:&str) {
+        match self.auth_request(reqwest::Method::DELETE,&format!("/api/v1/shares/{id}")).send(){Ok(r) if r.status().is_success()=>{self.refresh_shares();self.status="Share link revoked.".into();},Ok(r)=>self.status=Self::api_error(r),Err(e)=>self.status=e.to_string()}
+    }
+    fn open_preview(&mut self,file:&CloudFile) {
+        let response=self.auth_request(reqwest::Method::GET,&format!("/api/v1/files/{}/download?inline=true",file.id)).send();
+        match response {
+            Ok(r) if r.status().is_success()=>match r.bytes(){
+                Ok(bytes)=>{
+                    if file.content_type.starts_with("text/")||file.content_type.contains("json")||file.content_type.contains("xml")||file.content_type.contains("javascript"){
+                        self.preview_text=String::from_utf8_lossy(&bytes).to_string();
+                    } else {
+                        self.preview_text=format!("Preview loaded: {} ({}). This format is not rendered inline in this build; use Download to open it with your Windows app.",file.name,file.content_type);
+                    }
+                    self.preview_file=Some(file.clone());
+                },Err(e)=>self.status=format!("Preview failed: {e}")
+            },Ok(r)=>self.status=Self::api_error(r),Err(e)=>self.status=format!("Preview failed: {e}")
+        }
     }
 
     fn create_folder(&mut self) {
@@ -469,7 +540,11 @@ impl eframe::App for NexVaultApp {
             ui.add_space(30.0);
             if ui.button("＋  New upload").clicked() && self.page == Page::Files { self.upload_file(); }
             ui.add_space(10.0);
+            if ui.selectable_label(self.page == Page::Dashboard, "▦  Overview").clicked() { self.page = Page::Dashboard; self.refresh_dashboard(); }
             if ui.selectable_label(self.page == Page::Files, "⌂  My Drive").clicked() { self.page = Page::Files; }
+            if ui.selectable_label(self.page == Page::Starred, "★  Starred").clicked() { self.page = Page::Starred; self.refresh_stars(); }
+            if ui.selectable_label(self.page == Page::Shares, "↗  Shared links").clicked() { self.page = Page::Shares; self.refresh_shares(); }
+            if ui.selectable_label(self.page == Page::Activity, "⌁  API activity").clicked() { self.page = Page::Activity; self.refresh_activity(); }
             if ui.selectable_label(self.page == Page::Vault, "▣  Personal Vault").clicked() { self.page = Page::Vault; }
             if ui.selectable_label(self.page == Page::ApiKeys, "⚿  API keys").clicked() { self.page = Page::ApiKeys; }
             if ui.selectable_label(self.page == Page::Settings, "⚙  Settings").clicked() { self.page = Page::Settings; }
@@ -484,11 +559,11 @@ impl eframe::App for NexVaultApp {
 
         if self.page != Page::Vault { egui::TopBottomPanel::top("topbar").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.heading(match self.page { Page::Files => "My Drive", Page::Vault => "Personal Vault", Page::ApiKeys => "API keys", Page::Settings => "Settings" });
+                ui.heading(match self.page { Page::Dashboard => "Overview", Page::Files => "My Drive", Page::Starred => "Starred", Page::Shares => "Shared links", Page::Activity => "API activity", Page::Vault => "Personal Vault", Page::ApiKeys => "API keys", Page::Settings => "Settings" });
                 ui.add_sized([260.0, 28.0], egui::TextEdit::singleline(&mut self.search).hint_text("Search in Drive"));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Refresh").clicked() {
-                        if self.page == Page::Files { self.refresh_files(); } else if self.page == Page::Vault { if self.vault_token.is_some() { self.refresh_vault(); } } else if self.page == Page::ApiKeys { self.refresh_keys(); }
+                        if self.page == Page::Files { self.refresh_files(); } else if self.page == Page::Vault { if self.vault_token.is_some() { self.refresh_vault(); } } else if self.page == Page::ApiKeys { self.refresh_keys(); } else if self.page == Page::Dashboard { self.refresh_dashboard(); } else if self.page == Page::Starred { self.refresh_stars(); } else if self.page == Page::Shares { self.refresh_shares(); } else if self.page == Page::Activity { self.refresh_activity(); }
                     }
                 });
             });
@@ -496,8 +571,31 @@ impl eframe::App for NexVaultApp {
 
         egui::CentralPanel::default().show(ctx, |ui| {
             match self.page {
+                Page::Dashboard => {
+                    ui.heading("Storage overview");
+                    let summary=&self.dashboard["summary"];
+                    ui.horizontal_wrapped(|ui|{ui.group(|ui|{ui.label("Files stored");ui.heading(summary["file_count"].as_str().unwrap_or("0"));});ui.group(|ui|{ui.label("Storage used");ui.heading(format!("{} bytes",summary["total_bytes"].as_str().unwrap_or("0")));});ui.group(|ui|{ui.label("Public files");ui.heading(summary["public_count"].as_str().unwrap_or("0"));});ui.group(|ui|{ui.label("Private files");ui.heading(summary["private_count"].as_str().unwrap_or("0"));});});
+                    ui.separator();ui.heading("Largest files");for file in self.dashboard["largest"].as_array().cloned().unwrap_or_default(){ui.label(format!("{} — {} bytes",file["name"].as_str().unwrap_or("File"),file["size"].as_str().unwrap_or("0")));}
+                    ui.separator();ui.heading("Recent uploads");for file in self.dashboard["recent"].as_array().cloned().unwrap_or_default(){ui.label(format!("{} — {}",file["name"].as_str().unwrap_or("File"),file["created_at"].as_str().unwrap_or("")));}
+                }
+                Page::Starred => {
+                    ui.heading("Starred files and folders");
+                    for item in self.stars.clone(){let kind=item["item_type"].as_str().unwrap_or("");let id=item["item_id"].as_str().unwrap_or("");if kind=="file"{if let Some(file)=self.files.iter().find(|f|f.id==id).cloned(){ui.horizontal(|ui|{ui.label("★");ui.label(&file.name);if ui.button("Open").clicked(){self.open_preview(&file);}if ui.button("Unstar").clicked(){self.toggle_star("file",id);}});}}else if let Some(folder)=self.folders.iter().find(|f|f.id==id){ui.label(format!("★ 📁 {}",folder.name));}}
+                }
+                Page::Shares => {
+                    ui.heading("Shared links");ui.label("Links can have an expiration, optional password, and download limit.");
+                    if let Some(url)=self.created_share_url.clone(){ui.group(|ui|{ui.label("New share link — copy it now");ui.monospace(&url);if ui.button("Copy link").clicked(){ctx.copy_text(url.clone());}});}
+                    ui.horizontal(|ui|{ui.label("Expiration days");ui.text_edit_singleline(&mut self.share_days);ui.label("Download limit (blank = unlimited)");ui.text_edit_singleline(&mut self.share_limit);});
+                    ui.horizontal(|ui|{ui.label("Optional password (8+ chars)");ui.add(egui::TextEdit::singleline(&mut self.share_password).password(true));});
+                    ui.label("Create a link from My Drive using the Share button on a file.");
+                    ui.separator();for share in self.shares.clone(){ui.horizontal(|ui|{ui.label(share["name"].as_str().unwrap_or("File"));ui.label(format!("{}/{} downloads",share["download_count"],share["max_downloads"]));ui.label(if share["revoked"].as_bool().unwrap_or(false){"Revoked"}else{"Active"});if !share["revoked"].as_bool().unwrap_or(false){if ui.button("Revoke").clicked(){self.revoke_share(share["id"].as_str().unwrap_or(""));}}});}
+                }
+                Page::Activity => {
+                    ui.heading("API key activity");ui.label("Requests made with your API keys. Only metadata is logged; file contents and credentials are never recorded.");ui.separator();
+                    for entry in self.activity.clone(){ui.horizontal(|ui|{ui.label(entry["key_name"].as_str().unwrap_or("API key"));ui.label(entry["method"].as_str().unwrap_or("GET"));ui.label(entry["endpoint"].as_str().unwrap_or("/"));ui.label(format!("HTTP {}",entry["status_code"]));ui.label(entry["created_at"].as_str().unwrap_or(""));});}
+                }
                 Page::Files => {
-                    if let Some(file)=self.editor_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Editing: {}",file.name));if ui.button("Back to Drive").clicked(){self.editor_file=None;}if ui.button("Save changes").clicked(){self.save_editor();}});ui.add(egui::TextEdit::multiline(&mut self.editor_text).code_editor().desired_rows(30).desired_width(f32::INFINITY));} else {
+                    if let Some(file)=self.preview_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Preview: {}",file.name));if ui.button("Close preview").clicked(){self.preview_file=None;}});ui.separator();ui.add(egui::TextEdit::multiline(&mut self.preview_text).desired_rows(28).desired_width(f32::INFINITY).interactive(false));} else if let Some(file)=self.editor_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Editing: {}",file.name));if ui.button("Back to Drive").clicked(){self.editor_file=None;}if ui.button("Save changes").clicked(){self.save_editor();}});ui.add(egui::TextEdit::multiline(&mut self.editor_text).code_editor().desired_rows(30).desired_width(f32::INFINITY));} else {
                     ui.horizontal(|ui| {
                         ui.label("Files stored in your private NexVault bucket.");
                         if ui.add_enabled(!self.busy, egui::Button::new("＋ Upload file")).clicked() { self.upload_file(); }
@@ -518,7 +616,10 @@ impl eframe::App for NexVaultApp {
                                     ui.label(file.size_text());
                                     ui.label(if file.is_public { "Public" } else { "Private" });
                                     ui.label(if file.uploaded { "Ready" } else { "Uploading" });
+                                    if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Preview")).clicked(){self.open_preview(&file);}
+                                    if ui.button(if self.is_starred("file",&file.id){"★"}else{"☆"}).clicked(){self.toggle_star("file",&file.id);}
                                     if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Open / Edit")).clicked(){self.open_editor(&file);}
+                                    if ui.button("Share").clicked(){self.create_share(&file);self.page=Page::Shares;}
                                     if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Download")).clicked(){self.download_file(&file);}
                                     if ui.add_enabled(!self.busy, egui::Button::new("Move here")).clicked(){self.move_file_to_selected_folder(&file.id);}
                                     ui.end_row();
