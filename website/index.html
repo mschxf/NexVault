@@ -1,120 +1,23 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090d18">
-  <meta name="description" content="NexVault — your files, your space. Secure cloud storage with a powerful Windows desktop app.">
-  <title>NexVault — Your files. Your space.</title>
-  <link rel="icon" href="./assets/nexvault-mark.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css">
-</head>
-<body>
-  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
-  <header class="topbar">
-    <a class="brand" href="#" aria-label="NexVault home">
-      <!-- Replace this placeholder mark with your final logo when it is ready. -->
-      <img class="brand-mark" src="./assets/nexvault-mark.svg" alt="">
-      <span>NexVault</span>
-    </a>
-    <nav aria-label="Main navigation">
-      <a href="#features">Features</a>
-      <a href="#how-it-works">How it works</a>
-      <a class="nav-download" href="#download">Download <span aria-hidden="true">↗</span></a>
-    </nav>
-  </header>
-
-  <main>
-    <section class="hero">
-      <div class="hero-copy">
-        <div class="eyebrow"><span class="status-dot"></span> YOUR PERSONAL CLOUD, REIMAGINED</div>
-        <h1>Your files.<br><span>Your space.</span></h1>
-        <p class="hero-description">A calmer, smarter place for everything you want to keep. Meet NexVault for Windows — your cloud storage, right on your desktop.</p>
-        <div class="hero-actions">
-          <a class="button button-primary" href="#download">Get NexVault for Windows <span aria-hidden="true">↓</span></a>
-          <a class="button button-quiet" href="#features">Explore features <span aria-hidden="true">→</span></a>
-        </div>
-        <div class="hero-note"><span class="windows-icon">⊞</span> Built for Windows <span class="note-divider">·</span> Simple by design</div>
-      </div>
-      <div class="product-art" aria-label="Decorative preview of the NexVault desktop app">
-        <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
-        <div class="app-window">
-          <div class="window-top"><div class="window-dots"><i></i><i></i><i></i></div><span>NexVault</span><span class="window-status">● Connected</span></div>
-          <div class="window-body">
-            <aside class="mock-sidebar">
-              <div class="mock-logo"><span class="mini-mark">N</span> NexVault</div>
-              <div class="mock-nav active">▦ <span>My Drive</span></div>
-              <div class="mock-nav">◈ <span>Personal Vault</span></div>
-              <div class="mock-nav">☆ <span>Starred</span></div>
-              <div class="mock-nav">⌘ <span>API keys</span></div>
-              <div class="mock-storage"><span>Storage</span><b>Private by default</b><div class="storage-line"><i></i></div></div>
-            </aside>
-            <div class="mock-content">
-              <div class="mock-heading"><div><small>MY CLOUD DRIVE</small><h3>Welcome back</h3></div><span class="mock-avatar">N</span></div>
-              <div class="mock-search">⌕ &nbsp; Search in Drive</div>
-              <div class="mock-section-title">Quick access <span>View all →</span></div>
-              <div class="mock-folders"><div class="folder-card"><span>▰</span><b>Projects</b><small>12 items</small></div><div class="folder-card"><span>▰</span><b>Documents</b><small>8 items</small></div></div>
-              <div class="mock-section-title">Recent files <span>•••</span></div>
-              <div class="mock-file"><span class="file-icon purple">TXT</span><span><b>Readme.txt</b><small>Text document</small></span><small>Today</small></div>
-              <div class="mock-file"><span class="file-icon blue">PNG</span><span><b>Design-assets.png</b><small>Image</small></span><small>Yesterday</small></div>
-              <div class="mock-file"><span class="file-icon green">ZIP</span><span><b>Project-backup.zip</b><small>Archive</small></span><small>Dec 02</small></div>
-            </div>
-          </div>
-        </div>
-        <div class="floating-chip chip-top"><span class="chip-check">✓</span> Private by default</div>
-        <div class="floating-chip chip-bottom"><span class="chip-cloud">☁</span> Your cloud. Your control.</div>
-      </div>
-    </section>
-
-    <section class="trust-strip" aria-label="NexVault highlights">
-      <div><strong>01</strong><span>One home for your files</span></div>
-      <div><strong>02</strong><span>Private cloud storage</span></div>
-      <div><strong>03</strong><span>Made for your desktop</span></div>
-    </section>
-
-    <section class="features section" id="features">
-      <div class="section-heading"><div class="eyebrow">MADE TO FEEL SIMPLE</div><h2>Everything in its<br><span>right place.</span></h2><p>Keep your digital life organized without getting in your way.</p></div>
-      <div class="feature-grid">
-        <article class="feature-card feature-large"><div class="feature-icon icon-violet">▦</div><h3>Your files, organized</h3><p>Bring files and folders together in one clean desktop workspace. Find what you need without the clutter.</p><div class="feature-visual folder-visual"><span>▰ Projects</span><span>▰ Photos</span><span>▰ Documents</span></div></article>
-        <article class="feature-card"><div class="feature-icon icon-blue">◈</div><h3>Personal Vault</h3><p>Keep your most important files in a separate, password-protected space.</p><div class="vault-visual"><span>◈</span><b>Vault locked</b><small>Your private space</small></div></article>
-        <article class="feature-card"><div class="feature-icon icon-green">⌘</div><h3>Built for developers</h3><p>Use scoped API keys to connect your own projects and control which files they can access.</p><div class="code-visual"><span>nexvault</span><span class="code-muted">.files.download()</span><i></i></div></article>
-      </div>
-    </section>
-
-    <section class="download-section" id="download">
-      <div class="download-glow"></div>
-      <div class="download-content">
-        <div class="eyebrow"><span class="status-dot"></span> NEXVAULT FOR WINDOWS</div>
-        <h2>Make room for<br><span>what matters.</span></h2>
-        <p>Get the NexVault desktop app and bring your cloud drive to Windows.</p>
-        <button class="button button-primary download-button" id="download-button" type="button">
-          <span class="download-symbol">↓</span><span><b>Download for Windows</b><small id="download-label">Windows desktop app · .exe</small></span>
-        </button>
-        <p class="download-message" id="download-message" role="status" aria-live="polite">The download will start directly from NexVault.</p>
-        <div class="download-meta"><span>Windows</span><i></i><span>Installer download</span><i></i><span>Secure API delivery</span></div>
-      </div>
-      <div class="download-art" aria-hidden="true"><div class="download-ring ring-one"></div><div class="download-ring ring-two"></div><div class="download-cube"><span>N</span></div><div class="download-particle particle-one"></div><div class="download-particle particle-two"></div></div>
-    </section>
-
-    <section class="how section" id="how-it-works">
-      <div class="section-heading"><div class="eyebrow">GETTING STARTED</div><h2>Up and running<br><span>in a few steps.</span></h2></div>
-      <div class="steps">
-        <div class="step"><span>01</span><h3>Download</h3><p>Get the NexVault installer for Windows.</p></div>
-        <div class="step"><span>02</span><h3>Sign in</h3><p>Open the app and sign in to your account.</p></div>
-        <div class="step"><span>03</span><h3>Make it yours</h3><p>Upload, organize, preview, and access your files.</p></div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <a class="brand footer-brand" href="#"><img class="brand-mark" src="./assets/nexvault-mark.svg" alt=""><span>NexVault</span></a>
-    <span>© <span id="year"></span> NexVault. Your files. Your space.</span>
-    <a href="#download">Get the app ↑</a>
-  </footer>
-  <script src="./config.js"></script>
-  <script src="./app.js"></script>
-</body>
-</html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080a0c"><meta name="description" content="NexVault — a secure home for your files.">
+<title>NexVault — Your digital space.</title>
+<link rel="icon" href="./assets/nexvault-mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="./styles.css">
+</head><body><div class="grain"></div>
+<header class="topbar"><a class="brand" href="#"><img class="brand-mark" src="./assets/nexvault-mark.svg" alt=""><span>NEXVAULT<span class="acid">.</span></span></a><nav><a href="#features">Platform</a><a href="#how-it-works">How it works</a><a class="nav-cta" href="#download">Get the app ↗</a></nav></header>
+<main>
+<section class="hero"><div class="hero-copy"><div class="eyebrow"><i></i> YOUR FILES, IN THEIR ELEMENT</div><h1>A better place<br>for <em>everything.</em></h1><p class="hero-description">Your digital world deserves more than another folder. NexVault brings your files, projects, and private space together in one focused desktop experience.</p><div class="hero-actions"><a class="button" href="#download">Explore NexVault <span>↗</span></a><a class="text-link" href="#features">Discover the platform ↓</a></div><div class="hero-foot"><i></i> BUILT FOR WINDOWS <b>·</b> DESIGNED TO STAY OUT OF YOUR WAY</div></div>
+<div class="hero-visual"><div class="visual-caption cap-top">01 / YOUR WORKSPACE <b>Everything, in sync.</b></div><div class="app-shell"><div class="app-top"><div class="app-brand"><span>N</span><b>NexVault</b></div><div class="app-status">● All systems operational</div><div class="app-controls">•••</div></div><div class="app-main"><aside class="sidebar"><small>WORKSPACE</small><div class="selected">▦　My Drive</div><div>◈　Personal Vault</div><div>☆　Starred</div><small>MANAGE</small><div>⌘　API Keys</div><div class="profile"><i>N</i><span><b>Your account</b><small>Personal workspace</small></span></div></aside><div class="app-content"><small class="kicker">MY DRIVE / OVERVIEW</small><div class="app-heading"><h3>Your space.</h3><b>＋ New folder</b></div><div class="search">⌕　 Search files and folders <kbd>Ctrl K</kbd></div><div class="content-label">QUICK ACCESS <span>VIEW ALL ↗</span></div><div class="folders"><div><i>▰</i><b>Projects</b><small>12 items · Updated today</small></div><div><i>▰</i><b>Personal</b><small>8 items · Updated yesterday</small></div><div><i>▰</i><b>Resources</b><small>24 items · Updated Dec 03</small></div></div><div class="content-label recent">RECENT FILES</div><div class="file"><i class="txt">TXT</i><b>Readme.txt</b><small>Just now</small></div><div class="file"><i class="png">PNG</i><b>Brand-assets.png</b><small>Yesterday</small></div><div class="file"><i class="zip">ZIP</i><b>Project-backup.zip</b><small>Dec 02</small></div></div></div></div><div class="visual-caption cap-bottom">02 / PRIVATE BY DESIGN <b>Your space. Your rules.</b></div><div class="visual-index">NV—001</div></div></section>
+<div class="signal-row"><span>ONE HOME FOR YOUR FILES</span><i></i><span>PRIVATE BY DEFAULT</span><i></i><span>MADE FOR YOUR DESKTOP</span><i></i><span>BUILT TO GROW WITH YOU</span></div>
+<section class="section" id="features"><div class="section-intro"><div><div class="eyebrow"><i></i> THE NEXVAULT PLATFORM</div><h2>Less searching.<br><em>More doing.</em></h2></div><p>A thoughtfully organized workspace for the things you create, the things you keep, and the tools you build.</p></div><div class="feature-grid">
+<article class="feature-card"><div class="feature-head"><small>01</small><span>▦</span></div><div><h3>Your drive,<br>without the mess.</h3><p>Keep files and folders organized in one clean workspace. Preview, edit, star, and find what you need without the clutter.</p></div><div class="folder-pills"><b>▰ Projects</b><b>▰ Documents</b><b>▰ Creative</b><b class="green">＋ Add folder</b></div></article>
+<article class="feature-card"><div class="feature-head"><small>02</small><span class="violet">◈</span></div><div><h3>A space that's<br>only yours.</h3><p>Keep sensitive files in a separate Personal Vault protected by its own password.</p></div><div class="vault"><i>◈</i><small>PERSONAL VAULT</small><b>Locked &amp; protected</b></div></article>
+<article class="feature-card"><div class="feature-head"><small>03</small><span class="blue">⌘</span></div><div><h3>Powerful tools.<br>Precise access.</h3><p>Create scoped API keys for your projects and decide exactly which files or folders they can reach.</p></div><div class="api"><span>● access <b>granted</b></span><span>● scope <b>selected files</b></span><span>● write <b class="disabled">disabled</b></span></div></article>
+</div></section>
+<section class="download-section" id="download"><div class="download-copy"><div class="eyebrow"><i></i> NEXVAULT FOR WINDOWS</div><h2>Your next space<br>starts <em>here.</em></h2><p>Bring your files together with the NexVault desktop app. Download for Windows and make it yours.</p><button class="button download-button" id="download-button" type="button"><span class="download-arrow">↓</span><span><b>Download for Windows</b><small id="download-label">Desktop app · .exe installer</small></span></button><p class="download-message" id="download-message" role="status" aria-live="polite">Your download will be delivered securely by NexVault.</p><div class="download-meta">WINDOWS　·　DIRECT DOWNLOAD　·　SECURE DELIVERY</div></div><div class="download-art"><div class="orbit"></div><div class="core">N</div><small>NEXVAULT / DESKTOP</small></div></section>
+<section class="section how" id="how-it-works"><div class="eyebrow"><i></i> SIMPLE FROM THE START</div><h2>Three steps.<br><em>One less thing to worry about.</em></h2><div class="steps"><div><small>01</small><span><b>Get the app</b><p>Download the Windows installer directly from NexVault.</p></span><strong>↘</strong></div><div><small>02</small><span><b>Sign in securely</b><p>Open the app and access your personal cloud workspace.</p></span><strong>↘</strong></div><div><small>03</small><span><b>Make it yours</b><p>Upload, organize, preview, and manage your files.</p></span><strong>↗</strong></div></div></section>
+</main><footer class="footer"><a class="brand" href="#"><img class="brand-mark" src="./assets/nexvault-mark.svg" alt=""><span>NEXVAULT<span class="acid">.</span></span></a><span>© <span id="year"></span> NEXVAULT. BUILT FOR YOUR DIGITAL WORLD.</span><a href="#download">GET THE APP ↑</a></footer>
+<script src="./config.js"></script><script src="./app.js"></script></body></html>
