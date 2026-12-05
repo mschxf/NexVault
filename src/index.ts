@@ -92,6 +92,8 @@ app.get('/api/v1/share/:token', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.use('/api/v1', requireAuth);
+
 app.use('/api/v1', (req, res, next) => {
   res.on('finish', () => {
     const user = req.user;
@@ -103,7 +105,7 @@ app.use('/api/v1', (req, res, next) => {
   });
   next();
 });
-app.use('/api/v1', requireAuth);
+
 
 
 app.get('/api/v1/vault/status', async (req, res, next) => {
@@ -544,7 +546,7 @@ app.get('/api/v1/files/:id/download', async (req, res, next) => {
     if (!file || !file.uploaded) return jsonError(res, 404, 'File not found');
     if (!canAccessFile(req, file)) return jsonError(res, 403, 'API key is not scoped to this file or folder');
     if (file.is_vault && !requireVault(req, res)) return;
-    await streamDownload(file, res);
+    await streamDownload(file, res, req.query.inline === 'true' ? 'inline' : 'attachment');
   } catch (error) { next(error); }
 });
 
