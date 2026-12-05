@@ -3,7 +3,7 @@
 use eframe::egui;
 use reqwest::blocking::Client;
 use serde::Deserialize;
-use std::{fs, path::PathBuf, sync::mpsc::{self, Receiver, TryRecvError}, thread, time::Duration};
+use std::{fs, io::{self, Read, Cursor}, path::PathBuf, sync::mpsc::{self, Receiver, Sender, TryRecvError}, thread, time::Duration};
 
 const API_BASE: &str = "https://nexvault-mu5r.onrender.com";
 const FIREBASE_API_KEY: &str = "AIzaSyCVsO9OcmEdr7ZwxUvUfie1TMotLMT08f0";
@@ -64,6 +64,11 @@ struct CloudFolder { id: String, name: String, parent_id: Option<String> }
 #[derive(Deserialize)]
 struct FoldersResponse { folders: Vec<CloudFolder> }
 struct LoginBundle { token: String, files: Vec<CloudFile>, keys: Vec<ApiKey>, folders: Vec<CloudFolder>, vault_setup_mode: bool }
+#[derive(Clone)]
+struct UploadJob { name: String, sent: u64, total: u64, state: String }
+enum UploadUpdate { Started { name:String, total:u64 }, Progress { name:String, sent:u64, total:u64 }, Finished { name:String, result:Result<(),String> } }
+struct ProgressReader { cursor: Cursor<Vec<u8>>, tx: Sender<UploadUpdate>, name:String, total:u64 }
+impl Read for ProgressReader { fn read(&mut self, buffer:&mut [u8])->io::Result<usize>{let n=self.cursor.read(buffer)?;if n>0{let sent=self.cursor.position();let _=self.tx.send(UploadUpdate::Progress{name:self.name.clone(),sent,total:self.total});}Ok(n)} }
 #[derive(Deserialize)]
 struct KeysResponse { keys: Vec<ApiKey> }
 
@@ -106,6 +111,8 @@ struct NexVaultApp {
     created_share_url: Option<String>,
     preview_file: Option<CloudFile>,
     preview_text: String,
+    upload_rx: Option<Receiver<UploadUpdate>>,
+    upload_jobs: Vec<UploadJob>,
 }
 
 impl Default for NexVaultApp {
@@ -149,6 +156,8 @@ impl Default for NexVaultApp {
             created_share_url: None,
             preview_file: None,
             preview_text: String::new(),
+            upload_rx: None,
+            upload_jobs: Vec::new(),
         }
     }
 }
@@ -390,13 +399,42 @@ impl NexVaultApp {
     }
 
     fn upload_file(&mut self) {
-        let Some(path) = rfd::FileDialog::new().pick_file() else { return };
-        self.busy = true;
-        self.status = format!("Preparing upload: {}", path.file_name().unwrap_or_default().to_string_lossy());
-        let result = self.upload_path(path);
-        self.status = result.unwrap_or_else(|e| e);
-        self.refresh_files();
-        self.busy = false;
+        if self.upload_rx.is_some() { self.status="An upload queue is already running.".into(); return; }
+        let Some(paths)=rfd::FileDialog::new().pick_files() else{return;};
+        if paths.is_empty(){return;}
+        let client=self.client.clone();
+        let token=self.token.clone().unwrap_or_default();
+        let folder=self.selected_folder.clone();
+        let (tx,rx)=mpsc::channel();
+        self.upload_rx=Some(rx);
+        self.busy=true;
+        self.status=format!("Queued {} upload(s)…",paths.len());
+        self.upload_jobs.clear();
+        thread::spawn(move||{
+            for path in paths {
+                let name=path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                let result=(||->Result<(),String>{
+                    let bytes=fs::read(&path).map_err(|e|format!("Could not read file: {e}"))?;
+                    let total=bytes.len() as u64;
+                    let _=tx.send(UploadUpdate::Started{name:name.clone(),total});
+                    let mime=mime_from_name(&name);
+                    let meta=client.post(format!("{API_BASE}/api/v1/uploads")).bearer_auth(&token)
+                        .json(&serde_json::json!({"name":name,"size":total,"content_type":mime,"is_public":false,"folder_id":folder}))
+                        .send().map_err(|e|format!("Metadata request failed: {e}"))?;
+                    if !meta.status().is_success(){let body=meta.text().unwrap_or_default();return Err(format!("Create upload failed: {body}"));}
+                    let data=meta.json::<serde_json::Value>().map_err(|e|e.to_string())?;
+                    let endpoint=data["upload_endpoint"].as_str().ok_or("Upload endpoint missing")?;
+                    let reader=ProgressReader{cursor:Cursor::new(bytes),tx:tx.clone(),name:name.clone(),total};
+                    let upload=client.put(format!("{API_BASE}{endpoint}")).bearer_auth(&token)
+                        .header(reqwest::header::CONTENT_TYPE,mime)
+                        .header(reqwest::header::CONTENT_LENGTH,total.to_string())
+                        .body(reqwest::blocking::Body::new(reader)).send().map_err(|e|format!("Upload failed: {e}"))?;
+                    if !upload.status().is_success(){return Err(upload.text().unwrap_or_else(|_|"Upload failed".into()));}
+                    Ok(())
+                })();
+                let _=tx.send(UploadUpdate::Finished{name,result});
+            }
+        });
     }
 
     fn upload_path(&self, path: PathBuf) -> Result<String, String> {
@@ -506,6 +544,10 @@ fn mime_from_name(name: &str) -> &'static str {
 impl eframe::App for NexVaultApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         ctx.set_visuals(egui::Visuals::light());
+        let upload_messages:Vec<UploadUpdate>=if let Some(rx)=&self.upload_rx{let mut v=Vec::new();loop{match rx.try_recv(){Ok(m)=>v.push(m),Err(TryRecvError::Empty)=>break,Err(TryRecvError::Disconnected)=>break}}v}else{Vec::new()};
+        for message in upload_messages { match message { UploadUpdate::Started{name,total}=>{self.upload_jobs.push(UploadJob{name,sent:0,total,state:"Starting".into()});}, UploadUpdate::Progress{name,sent,total}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.sent=sent;j.total=total;j.state="Uploading".into();}}, UploadUpdate::Finished{name,result}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.state=match result{Ok(())=>"Complete".into(),Err(e)=>format!("Failed: {e}")};if j.state=="Complete"{j.sent=j.total;}}}} }
+        if self.upload_rx.as_ref().map(|rx|rx.try_recv()).is_some(){ /* receiver remains polled above */ }
+        if self.upload_rx.as_ref().map(|rx|rx.try_iter().count()==0).unwrap_or(true) && self.upload_jobs.iter().all(|j|j.state=="Complete"||j.state.starts_with("Failed:")){if self.upload_rx.is_some(){self.upload_rx=None;self.busy=false;self.refresh_files();self.status="Upload queue finished.".into();}}
         let polled=self.login_rx.as_ref().map(|rx|rx.try_recv());
         match polled { Some(Ok(result))=>{self.login_rx=None;self.busy=false;match result{Ok(b)=>{self.token=Some(b.token);self.files=b.files;self.keys=b.keys;self.folders=b.folders;self.vault_setup_mode=b.vault_setup_mode;self.password.clear();self.status=format!("Signed in. {} files loaded.",self.files.len());},Err(e)=>self.status=e}},Some(Err(TryRecvError::Disconnected))=>{self.login_rx=None;self.busy=false;self.status="Sign-in task stopped unexpectedly.".into();},Some(Err(TryRecvError::Empty))|None=>{if self.busy{ctx.request_repaint_after(Duration::from_millis(100));}}}
 
@@ -572,6 +614,7 @@ impl eframe::App for NexVaultApp {
         egui::CentralPanel::default().show(ctx, |ui| {
             match self.page {
                 Page::Dashboard => {
+                    if !self.upload_jobs.is_empty(){ui.heading("Upload manager");for job in &self.upload_jobs{let fraction=if job.total==0{1.0}else{job.sent as f32/job.total as f32};ui.label(format!("{} — {}",job.name,job.state));ui.add(egui::ProgressBar::new(fraction).show_percentage());}ui.separator();}
                     ui.heading("Storage overview");
                     let summary=&self.dashboard["summary"];
                     ui.horizontal_wrapped(|ui|{ui.group(|ui|{ui.label("Files stored");ui.heading(summary["file_count"].as_str().unwrap_or("0"));});ui.group(|ui|{ui.label("Storage used");ui.heading(format!("{} bytes",summary["total_bytes"].as_str().unwrap_or("0")));});ui.group(|ui|{ui.label("Public files");ui.heading(summary["public_count"].as_str().unwrap_or("0"));});ui.group(|ui|{ui.label("Private files");ui.heading(summary["private_count"].as_str().unwrap_or("0"));});});
