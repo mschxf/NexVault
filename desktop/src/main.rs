@@ -9,7 +9,7 @@ const API_BASE: &str = "https://nexvault-mu5r.onrender.com";
 const FIREBASE_API_KEY: &str = "AIzaSyCVsO9OcmEdr7ZwxUvUfie1TMotLMT08f0";
 
 #[derive(Clone, Copy, PartialEq)]
-enum Page { Dashboard, Files, Starred, Shares, Activity, Vault, ApiKeys, Settings }
+enum Page { Dashboard, Files, Uploads, Starred, Shares, Activity, Vault, ApiKeys, Settings }
 
 #[derive(Clone, Deserialize)]
 struct CloudFile {
@@ -593,6 +593,7 @@ impl eframe::App for NexVaultApp {
             ui.add_space(10.0);
             if ui.selectable_label(self.page == Page::Dashboard, "▦  Overview").clicked() { self.page = Page::Dashboard; self.refresh_dashboard(); }
             if ui.selectable_label(self.page == Page::Files, "⌂  My Drive").clicked() { self.page = Page::Files; }
+            if ui.selectable_label(self.page == Page::Uploads, "⇧  Upload manager").clicked() { self.page = Page::Uploads; }
             if ui.selectable_label(self.page == Page::Starred, "★  Starred").clicked() { self.page = Page::Starred; self.refresh_stars(); }
             if ui.selectable_label(self.page == Page::Shares, "↗  Shared links").clicked() { self.page = Page::Shares; self.refresh_shares(); }
             if ui.selectable_label(self.page == Page::Activity, "⌁  API activity").clicked() { self.page = Page::Activity; self.refresh_activity(); }
@@ -610,7 +611,7 @@ impl eframe::App for NexVaultApp {
 
         if self.page != Page::Vault { egui::TopBottomPanel::top("topbar").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.heading(match self.page { Page::Dashboard => "Overview", Page::Files => "My Drive", Page::Starred => "Starred", Page::Shares => "Shared links", Page::Activity => "API activity", Page::Vault => "Personal Vault", Page::ApiKeys => "API keys", Page::Settings => "Settings" });
+                ui.heading(match self.page { Page::Dashboard => "Overview", Page::Files => "My Drive", Page::Uploads => "Upload manager", Page::Starred => "Starred", Page::Shares => "Shared links", Page::Activity => "API activity", Page::Vault => "Personal Vault", Page::ApiKeys => "API keys", Page::Settings => "Settings" });
                 ui.add_sized([260.0, 28.0], egui::TextEdit::singleline(&mut self.search).hint_text("Search in Drive"));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Refresh").clicked() {
@@ -630,6 +631,12 @@ impl eframe::App for NexVaultApp {
                     ui.separator();ui.heading("Largest files");for file in self.dashboard["largest"].as_array().cloned().unwrap_or_default(){ui.label(format!("{} — {} bytes",file["name"].as_str().unwrap_or("File"),file["size"].as_str().unwrap_or("0")));}
                     ui.separator();ui.heading("Recent uploads");for file in self.dashboard["recent"].as_array().cloned().unwrap_or_default(){ui.label(format!("{} — {}",file["name"].as_str().unwrap_or("File"),file["created_at"].as_str().unwrap_or("")));}
                 }
+                Page::Uploads => {
+                    ui.heading("Upload manager");
+                    if self.upload_jobs.is_empty(){ui.label("No uploads in this session yet.");}
+                    for job in &self.upload_jobs { let fraction=if job.total==0{0.0}else{job.sent as f32/job.total as f32};ui.group(|ui|{ui.horizontal(|ui|{ui.strong(&job.name);ui.label(&job.state);});ui.add(egui::ProgressBar::new(fraction).show_percentage());}); }
+                    if ui.button("Clear completed uploads").clicked(){self.upload_jobs.retain(|j|j.state!="Complete"&&!j.state.starts_with("Failed:"));}
+                }
                 Page::Starred => {
                     ui.heading("Starred files and folders");
                     for item in self.stars.clone(){let kind=item["item_type"].as_str().unwrap_or("");let id=item["item_id"].as_str().unwrap_or("");if kind=="file"{if let Some(file)=self.files.iter().find(|f|f.id==id).cloned(){ui.horizontal(|ui|{ui.label("★");ui.label(&file.name);if ui.button("Open").clicked(){self.open_preview(ctx,&file);}if ui.button("Unstar").clicked(){self.toggle_star("file",id);}});}}else if let Some(folder)=self.folders.iter().find(|f|f.id==id){ui.label(format!("★ 📁 {}",folder.name));}}
@@ -647,7 +654,7 @@ impl eframe::App for NexVaultApp {
                     for entry in self.activity.clone(){ui.horizontal(|ui|{ui.label(entry["key_name"].as_str().unwrap_or("API key"));ui.label(entry["method"].as_str().unwrap_or("GET"));ui.label(entry["endpoint"].as_str().unwrap_or("/"));ui.label(format!("HTTP {}",entry["status_code"]));ui.label(entry["created_at"].as_str().unwrap_or(""));});}
                 }
                 Page::Files => {
-                    if let Some(file)=self.preview_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Preview: {}",file.name));if ui.button("Open with Windows").clicked(){if let Some(bytes)=&self.preview_bytes{let path=std::env::temp_dir().join(&file.name);if fs::write(&path,bytes).is_ok(){let _=std::process::Command::new("cmd").args(["/C","start","",&path.to_string_lossy()]).spawn();}}}if ui.button("Close preview").clicked(){self.preview_file=None;self.preview_image=None;self.preview_bytes=None;}});ui.separator();if let Some(texture)=&self.preview_image{ui.centered_and_justified(|ui|{ui.image((texture.id(),texture.size_vec2()));});}else{ui.add(egui::TextEdit::multiline(&mut self.preview_text).desired_rows(28).desired_width(f32::INFINITY).interactive(false));}} else if let Some(file)=self.editor_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Editing: {}",file.name));if ui.button("Back to Drive").clicked(){self.editor_file=None;}if ui.button("Save changes").clicked(){self.save_editor();}});ui.add(egui::TextEdit::multiline(&mut self.editor_text).code_editor().desired_rows(30).desired_width(f32::INFINITY));} else {
+                    if let Some(file)=self.preview_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Preview: {}",file.name));if ui.button("Open with Windows").clicked(){if let Some(bytes)=&self.preview_bytes{let path=std::env::temp_dir().join(&file.name);if fs::write(&path,bytes).is_ok(){let _=std::process::Command::new("cmd").arg("/C").arg("start").arg("").arg(path.as_os_str()).spawn();}}}if ui.button("Close preview").clicked(){self.preview_file=None;self.preview_image=None;self.preview_bytes=None;}});ui.separator();if let Some(texture)=&self.preview_image{ui.centered_and_justified(|ui|{ui.image((texture.id(),texture.size_vec2()));});}else{ui.add(egui::TextEdit::multiline(&mut self.preview_text).desired_rows(28).desired_width(f32::INFINITY).interactive(false));}} else if let Some(file)=self.editor_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Editing: {}",file.name));if ui.button("Back to Drive").clicked(){self.editor_file=None;}if ui.button("Save changes").clicked(){self.save_editor();}});ui.add(egui::TextEdit::multiline(&mut self.editor_text).code_editor().desired_rows(30).desired_width(f32::INFINITY));} else {
                     ui.horizontal(|ui| {
                         ui.label("Files stored in your private NexVault bucket.");
                         if ui.add_enabled(!self.busy, egui::Button::new("＋ Upload file")).clicked() { self.upload_file(); }
