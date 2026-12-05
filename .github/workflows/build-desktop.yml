@@ -1,0 +1,28 @@
+name: Build NexVault Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/build-desktop.yml"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release executable
+        run: cargo build --release --manifest-path desktop/Cargo.toml
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexVault-Windows
+          path: desktop/target/release/nexvault-desktop.exe
+          if-no-files-found: error
