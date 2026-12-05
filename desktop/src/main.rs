@@ -65,8 +65,8 @@ struct CloudFolder { id: String, name: String, parent_id: Option<String> }
 struct FoldersResponse { folders: Vec<CloudFolder> }
 struct LoginBundle { token: String, files: Vec<CloudFile>, keys: Vec<ApiKey>, folders: Vec<CloudFolder>, vault_setup_mode: bool }
 #[derive(Clone)]
-struct UploadJob { name: String, sent: u64, total: u64, state: String }
-enum UploadUpdate { Started { name:String, total:u64 }, Progress { name:String, sent:u64, total:u64 }, Finished { name:String, result:Result<(),String> }, QueueFinished }
+struct UploadJob { name: String, path: PathBuf, sent: u64, total: u64, state: String }
+enum UploadUpdate { Started { name:String, path:PathBuf, total:u64 }, Progress { name:String, sent:u64, total:u64 }, Finished { name:String, result:Result<(),String> }, QueueFinished }
 struct ProgressReader { cursor: Cursor<Vec<u8>>, tx: Sender<UploadUpdate>, name:String, total:u64 }
 impl Read for ProgressReader { fn read(&mut self, buffer:&mut [u8])->io::Result<usize>{let n=self.cursor.read(buffer)?;if n>0{let sent=self.cursor.position();let _=self.tx.send(UploadUpdate::Progress{name:self.name.clone(),sent,total:self.total});}Ok(n)} }
 #[derive(Deserialize)]
@@ -407,8 +407,12 @@ impl NexVaultApp {
     }
 
     fn upload_file(&mut self) {
-        if self.upload_rx.is_some() { self.status="An upload queue is already running.".into(); return; }
         let Some(paths)=rfd::FileDialog::new().pick_files() else{return;};
+        self.queue_upload_paths(paths);
+    }
+
+    fn queue_upload_paths(&mut self, paths:Vec<PathBuf>) {
+        if self.upload_rx.is_some() { self.status="An upload queue is already running.".into(); return; }
         if paths.is_empty(){return;}
         let client=self.client.clone();
         let token=self.token.clone().unwrap_or_default();
@@ -424,7 +428,7 @@ impl NexVaultApp {
                 let result=(||->Result<(),String>{
                     let bytes=fs::read(&path).map_err(|e|format!("Could not read file: {e}"))?;
                     let total=bytes.len() as u64;
-                    let _=tx.send(UploadUpdate::Started{name:name.clone(),total});
+                    let _=tx.send(UploadUpdate::Started{name:name.clone(),path:path.clone(),total});
                     let mime=mime_from_name(&name);
                     let meta=client.post(format!("{API_BASE}/api/v1/uploads")).bearer_auth(&token)
                         .json(&serde_json::json!({"name":name,"size":total,"content_type":mime,"is_public":false,"folder_id":folder}))
@@ -553,9 +557,11 @@ fn mime_from_name(name: &str) -> &'static str {
 impl eframe::App for NexVaultApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         ctx.set_visuals(egui::Visuals::light());
+        let dropped=ctx.input(|input|input.raw.dropped_files.iter().filter_map(|file|file.path.clone()).collect::<Vec<_>>());
+        if !dropped.is_empty(){self.queue_upload_paths(dropped);}
         let upload_messages:Vec<UploadUpdate>=if let Some(rx)=&self.upload_rx{let mut v=Vec::new();loop{match rx.try_recv(){Ok(m)=>v.push(m),Err(TryRecvError::Empty)=>break,Err(TryRecvError::Disconnected)=>break}}v}else{Vec::new()};
         let mut queue_finished=false;
-        for message in upload_messages { match message { UploadUpdate::Started{name,total}=>{self.upload_jobs.push(UploadJob{name,sent:0,total,state:"Starting".into()});}, UploadUpdate::Progress{name,sent,total}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.sent=sent;j.total=total;j.state="Uploading".into();}}, UploadUpdate::Finished{name,result}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.state=match result{Ok(())=>"Complete".into(),Err(e)=>format!("Failed: {e}")};if j.state=="Complete"{j.sent=j.total;}}}, UploadUpdate::QueueFinished=>queue_finished=true} }
+        for message in upload_messages { match message { UploadUpdate::Started{name,path,total}=>{self.upload_jobs.push(UploadJob{name,path,sent:0,total,state:"Starting".into()});}, UploadUpdate::Progress{name,sent,total}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.sent=sent;j.total=total;j.state="Uploading".into();}}, UploadUpdate::Finished{name,result}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.state=match result{Ok(())=>"Complete".into(),Err(e)=>format!("Failed: {e}")};if j.state=="Complete"{j.sent=j.total;}}}, UploadUpdate::QueueFinished=>queue_finished=true} }
         if queue_finished {self.upload_rx=None;self.busy=false;self.refresh_files();self.status="Upload queue finished.".into();}
         let polled=self.login_rx.as_ref().map(|rx|rx.try_recv());
         match polled { Some(Ok(result))=>{self.login_rx=None;self.busy=false;match result{Ok(b)=>{self.token=Some(b.token);self.files=b.files;self.keys=b.keys;self.folders=b.folders;self.vault_setup_mode=b.vault_setup_mode;self.password.clear();self.status=format!("Signed in. {} files loaded.",self.files.len());},Err(e)=>self.status=e}},Some(Err(TryRecvError::Disconnected))=>{self.login_rx=None;self.busy=false;self.status="Sign-in task stopped unexpectedly.".into();},Some(Err(TryRecvError::Empty))|None=>{if self.busy{ctx.request_repaint_after(Duration::from_millis(100));}}}
@@ -634,7 +640,9 @@ impl eframe::App for NexVaultApp {
                 Page::Uploads => {
                     ui.heading("Upload manager");
                     if self.upload_jobs.is_empty(){ui.label("No uploads in this session yet.");}
-                    for job in &self.upload_jobs { let fraction=if job.total==0{0.0}else{job.sent as f32/job.total as f32};ui.group(|ui|{ui.horizontal(|ui|{ui.strong(&job.name);ui.label(&job.state);});ui.add(egui::ProgressBar::new(fraction).show_percentage());}); }
+                    let mut retry_path:Option<PathBuf>=None;
+                    for job in &self.upload_jobs { let fraction=if job.total==0{0.0}else{job.sent as f32/job.total as f32};ui.group(|ui|{ui.horizontal(|ui|{ui.strong(&job.name);ui.label(&job.state);if job.state.starts_with("Failed:")&&ui.button("Retry").clicked(){retry_path=Some(job.path.clone());}});ui.add(egui::ProgressBar::new(fraction).show_percentage());}); }
+                    if let Some(path)=retry_path{self.queue_upload_paths(vec![path]);}
                     if ui.button("Clear completed uploads").clicked(){self.upload_jobs.retain(|j|j.state!="Complete"&&!j.state.starts_with("Failed:"));}
                 }
                 Page::Starred => {
