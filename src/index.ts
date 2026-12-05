@@ -64,6 +64,14 @@ app.get('/api/v1/public/:id', async (req, res, next) => {
 app.use('/api/v1', requireAuth);
 
 
+app.get('/api/v1/vault/status', async (req, res, next) => {
+  try {
+    if (req.user!.authType !== 'firebase') return jsonError(res, 403, 'Firebase login required');
+    const result = await query('SELECT user_id FROM vault_credentials WHERE user_id = $1 LIMIT 1', [req.user!.uid]);
+    res.json({ configured: result.rowCount > 0 });
+  } catch (error) { next(error); }
+});
+
 app.post('/api/v1/vault/setup', async (req, res, next) => {
   try {
     if (req.user!.authType !== 'firebase') return jsonError(res, 403, 'Firebase login required');
