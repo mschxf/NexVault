@@ -150,6 +150,7 @@ app.post('/api/v1/folders', async (req, res, next) => {
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     if (!name || name.length > 100 || name.includes('/') || name.includes('\\')) return jsonError(res, 400, 'Folder name must be 1 to 100 characters and cannot contain slashes');
     const parentId = typeof req.body?.parent_id === 'string' ? req.body.parent_id : null;
+    if (req.user!.authType === 'api_key' && !req.user!.scopeAll && (!parentId || !req.user!.folderIds.includes(parentId))) return jsonError(res, 403, 'Scoped API keys can only create folders inside an allowed folder');
     if (parentId) {
       const parent = await query('SELECT id FROM folders WHERE id = $1 AND user_id = $2', [parentId, req.user!.uid]);
       if (!parent.rowCount) return jsonError(res, 404, 'Parent folder not found');
@@ -409,7 +410,7 @@ app.get('/api/v1/files/:id/download', async (req, res, next) => {
   try {
     if (!hasPermission(req, 'files:read')) return jsonError(res, 403, 'Forbidden');
     const result = await query<{
-      object_key: string; name: string; content_type: string; size: string; uploaded: boolean; is_vault: boolean;
+      id: string; folder_id: string | null; object_key: string; name: string; content_type: string; size: string; uploaded: boolean; is_vault: boolean;
     }>(
       'SELECT id, object_key, name, content_type, size, uploaded, is_vault, folder_id FROM files WHERE id = $1 AND user_id = $2 LIMIT 1',
       [req.params.id, req.user!.uid]
