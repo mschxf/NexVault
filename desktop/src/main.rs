@@ -634,7 +634,7 @@ impl eframe::App for NexVaultApp {
                     ui.heading("Storage overview");
                     let summary=&self.dashboard["summary"];
                     ui.horizontal_wrapped(|ui|{ui.group(|ui|{ui.label("Files stored");ui.heading(summary["file_count"].as_str().unwrap_or("0"));});ui.group(|ui|{ui.label("Storage used");ui.heading(format!("{} bytes",summary["total_bytes"].as_str().unwrap_or("0")));});ui.group(|ui|{ui.label("Public files");ui.heading(summary["public_count"].as_str().unwrap_or("0"));});ui.group(|ui|{ui.label("Private files");ui.heading(summary["private_count"].as_str().unwrap_or("0"));});});
-                    ui.separator();ui.heading("Largest files");for file in self.dashboard["largest"].as_array().cloned().unwrap_or_default(){ui.label(format!("{} — {} bytes",file["name"].as_str().unwrap_or("File"),file["size"].as_str().unwrap_or("0")));}
+                    ui.separator();ui.heading("Largest files");for file in self.dashboard["largest"].as_array().cloned().unwrap_or_default(){ui.label(format!("{} — {} bytes",file["name"].as_str().unwrap_or("File"),file["size"]))}
                     ui.separator();ui.heading("Recent uploads");for file in self.dashboard["recent"].as_array().cloned().unwrap_or_default(){ui.label(format!("{} — {}",file["name"].as_str().unwrap_or("File"),file["created_at"].as_str().unwrap_or("")));}
                 }
                 Page::Uploads => {
@@ -647,7 +647,7 @@ impl eframe::App for NexVaultApp {
                 }
                 Page::Starred => {
                     ui.heading("Starred files and folders");
-                    for item in self.stars.clone(){let kind=item["item_type"].as_str().unwrap_or("");let id=item["item_id"].as_str().unwrap_or("");if kind=="file"{if let Some(file)=self.files.iter().find(|f|f.id==id).cloned(){ui.horizontal(|ui|{ui.label("★");ui.label(&file.name);if ui.button("Open").clicked(){self.open_preview(ctx,&file);}if ui.button("Unstar").clicked(){self.toggle_star("file",id);}});}}else if let Some(folder)=self.folders.iter().find(|f|f.id==id){ui.label(format!("★ 📁 {}",folder.name));}}
+                    for item in self.stars.clone(){let kind=item["item_type"].as_str().unwrap_or("");let id=item["item_id"].as_str().unwrap_or("");if kind=="file"{if let Some(file)=self.files.iter().find(|f|f.id==id).cloned(){ui.horizontal(|ui|{ui.label("★");ui.label(&file.name);if ui.button("Open").clicked(){self.open_preview(ctx,&file);}if ui.button("Unstar").clicked(){self.toggle_star("file",id);}});}}else if let Some(folder)=self.folders.iter().find(|f|f.id==id){ui.horizontal(|ui|{ui.label(format!("★ 📁 {}",folder.name));if ui.button("Unstar").clicked(){self.toggle_star("folder",id);}});}}
                 }
                 Page::Shares => {
                     ui.heading("Shared links");ui.label("Links can have an expiration, optional password, and download limit.");
@@ -659,7 +659,7 @@ impl eframe::App for NexVaultApp {
                 }
                 Page::Activity => {
                     ui.heading("API key activity");ui.label("Requests made with your API keys. Only metadata is logged; file contents and credentials are never recorded.");ui.separator();
-                    for entry in self.activity.clone(){ui.horizontal(|ui|{ui.label(entry["key_name"].as_str().unwrap_or("API key"));ui.label(entry["method"].as_str().unwrap_or("GET"));ui.label(entry["endpoint"].as_str().unwrap_or("/"));ui.label(format!("HTTP {}",entry["status_code"]));ui.label(entry["created_at"].as_str().unwrap_or(""));});}
+                    for entry in self.activity.clone(){ui.horizontal(|ui|{ui.label(entry["key_name"].as_str().unwrap_or("API key"));ui.label(entry["method"].as_str().unwrap_or("GET"));ui.label(entry["endpoint"].as_str().unwrap_or("/"));ui.label(format!("HTTP {}",entry["status_code"]));ui.label(entry["created_at"].to_string());});}
                 }
                 Page::Files => {
                     if let Some(file)=self.preview_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Preview: {}",file.name));if ui.button("Open with Windows").clicked(){if let Some(bytes)=&self.preview_bytes{let path=std::env::temp_dir().join(&file.name);if fs::write(&path,bytes).is_ok(){let _=std::process::Command::new("cmd").arg("/C").arg("start").arg("").arg(path.as_os_str()).spawn();}}}if ui.button("Close preview").clicked(){self.preview_file=None;self.preview_image=None;self.preview_bytes=None;}});ui.separator();if let Some(texture)=&self.preview_image{ui.centered_and_justified(|ui|{ui.image((texture.id(),texture.size_vec2()));});}else{ui.add(egui::TextEdit::multiline(&mut self.preview_text).desired_rows(28).desired_width(f32::INFINITY).interactive(false));}} else if let Some(file)=self.editor_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Editing: {}",file.name));if ui.button("Back to Drive").clicked(){self.editor_file=None;}if ui.button("Save changes").clicked(){self.save_editor();}});ui.add(egui::TextEdit::multiline(&mut self.editor_text).code_editor().desired_rows(30).desired_width(f32::INFINITY));} else {
@@ -668,6 +668,7 @@ impl eframe::App for NexVaultApp {
                         if ui.add_enabled(!self.busy, egui::Button::new("＋ Upload file")).clicked() { self.upload_file(); }
                     });
                     ui.horizontal(|ui|{ui.label("Share expiry days");ui.add(egui::TextEdit::singleline(&mut self.share_days).desired_width(55.0));ui.label("Download limit");ui.add(egui::TextEdit::singleline(&mut self.share_limit).desired_width(70.0));ui.label("Share password (optional)");ui.add(egui::TextEdit::singleline(&mut self.share_password).password(true).desired_width(120.0));});
+                    if let Some(folder_id)=self.selected_folder.clone(){if ui.button("☆ Star selected folder").clicked(){self.toggle_star("folder",&folder_id);}}
                     ui.horizontal(|ui|{ui.label("Folder");egui::ComboBox::from_id_salt("folder_picker").selected_text(self.selected_folder.as_ref().and_then(|id|self.folders.iter().find(|f|&f.id==id).map(|f|f.name.clone())).unwrap_or_else(||"All files".into())).show_ui(ui,|ui|{if ui.selectable_label(self.selected_folder.is_none(),"All files").clicked(){self.selected_folder=None;}for folder in &self.folders{if ui.selectable_label(self.selected_folder.as_ref()==Some(&folder.id),&folder.name).clicked(){self.selected_folder=Some(folder.id.clone());}}});ui.text_edit_singleline(&mut self.new_folder_name);if ui.button("Create folder").clicked(){self.create_folder();}});
                     ui.separator();
                     if self.files.is_empty() {
