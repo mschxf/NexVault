@@ -659,6 +659,7 @@ impl eframe::App for NexVaultApp {
                         ui.label("Files stored in your private NexVault bucket.");
                         if ui.add_enabled(!self.busy, egui::Button::new("＋ Upload file")).clicked() { self.upload_file(); }
                     });
+                    ui.horizontal(|ui|{ui.label("Share expiry days");ui.add(egui::TextEdit::singleline(&mut self.share_days).desired_width(55.0));ui.label("Download limit");ui.add(egui::TextEdit::singleline(&mut self.share_limit).desired_width(70.0));ui.label("Share password (optional)");ui.add(egui::TextEdit::singleline(&mut self.share_password).password(true).desired_width(120.0));});
                     ui.horizontal(|ui|{ui.label("Folder");egui::ComboBox::from_id_salt("folder_picker").selected_text(self.selected_folder.as_ref().and_then(|id|self.folders.iter().find(|f|&f.id==id).map(|f|f.name.clone())).unwrap_or_else(||"All files".into())).show_ui(ui,|ui|{if ui.selectable_label(self.selected_folder.is_none(),"All files").clicked(){self.selected_folder=None;}for folder in &self.folders{if ui.selectable_label(self.selected_folder.as_ref()==Some(&folder.id),&folder.name).clicked(){self.selected_folder=Some(folder.id.clone());}}});ui.text_edit_singleline(&mut self.new_folder_name);if ui.button("Create folder").clicked(){self.create_folder();}});
                     ui.separator();
                     if self.files.is_empty() {
