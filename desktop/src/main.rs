@@ -23,6 +23,8 @@ struct CloudFile {
     is_public: bool,
     #[serde(default)]
     uploaded: bool,
+    #[serde(default)]
+    folder_id: Option<String>,
 }
 
 impl CloudFile {
@@ -566,6 +568,25 @@ impl eframe::App for NexVaultApp {
                             ui.checkbox(&mut self.new_key_write, "Upload files");
                         });
                         ui.horizontal(|ui| { ui.label("Expires in days (blank = never)"); ui.text_edit_singleline(&mut self.new_key_days); });
+                        ui.checkbox(&mut self.new_key_scope_all, "Allow this key to access all files and folders");
+                        if !self.new_key_scope_all {
+                            ui.label("Select allowed files:");
+                            for file in &self.files {
+                                let mut selected = self.new_key_file_ids.contains(&file.id);
+                                if ui.checkbox(&mut selected, &file.name).changed() {
+                                    if selected { self.new_key_file_ids.push(file.id.clone()); }
+                                    else { self.new_key_file_ids.retain(|id| id != &file.id); }
+                                }
+                            }
+                            ui.label("Select allowed folders:");
+                            for folder in &self.folders {
+                                let mut selected = self.new_key_folder_ids.contains(&folder.id);
+                                if ui.checkbox(&mut selected, format!("📁 {}", folder.name)).changed() {
+                                    if selected { self.new_key_folder_ids.push(folder.id.clone()); }
+                                    else { self.new_key_folder_ids.retain(|id| id != &folder.id); }
+                                }
+                            }
+                        }
                         if ui.add_enabled(!self.busy, egui::Button::new("Create API key")).clicked() { self.create_key(); }
                     });
                     if let Some(key) = self.created_key.clone() {
