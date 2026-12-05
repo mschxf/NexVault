@@ -196,7 +196,7 @@ impl NexVaultApp {
         let endpoint = info.get("upload_endpoint").and_then(|v| v.as_str()).ok_or("Upload endpoint missing")?;
         let upload = self.auth_request(reqwest::Method::PUT, endpoint)
             .header(reqwest::header::CONTENT_TYPE, mime)
-            .header(reqwest::header::CONTENT_LENGTH, bytes.len())
+            .header(reqwest::header::CONTENT_LENGTH, bytes.len().to_string())
             .body(bytes)
             .send().map_err(|e| format!("Upload failed: {e}"))?;
         if !upload.status().is_success() { return Err(Self::api_error(upload)); }
@@ -379,10 +379,10 @@ impl eframe::App for NexVaultApp {
                         ui.horizontal(|ui| { ui.label("Expires in days (blank = never)"); ui.text_edit_singleline(&mut self.new_key_days); });
                         if ui.add_enabled(!self.busy, egui::Button::new("Create API key")).clicked() { self.create_key(); }
                     });
-                    if let Some(key) = &self.created_key {
+                    if let Some(key) = self.created_key.clone() {
                         ui.group(|ui| {
                             ui.colored_label(egui::Color32::LIGHT_GREEN, "Copy this key now — it will not be displayed again.");
-                            ui.add(egui::TextEdit::singleline(&mut key.clone()).desired_width(500.0));
+                            ui.monospace(&key);
                             if ui.button("Copy key").clicked() { ctx.copy_text(key.clone()); }
                             if ui.button("Dismiss").clicked() { self.created_key = None; }
                         });
