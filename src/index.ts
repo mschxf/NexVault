@@ -32,8 +32,9 @@ app.use(express.json({ limit: '1mb' }));
 const jsonError = (res: Response, status: number, error: string) => res.status(status).json({ error });
 const keyHash = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 function canAccessFile(req: Request, file: { id: string; folder_id?: string | null }): boolean {
-  if (req.user?.authType !== 'api_key' || req.user.scopeAll) return true;
-  return req.user.fileIds.includes(file.id) || Boolean(file.folder_id && req.user.folderIds.includes(file.folder_id));
+  const user = req.user;
+  if (!user || user.authType !== 'api_key' || user.scopeAll) return true;
+  return user.fileIds.includes(file.id) || Boolean(file.folder_id && user.folderIds.includes(file.folder_id));
 }
 const vaultSessions = new Map<string, { uid: string; expires: number }>();
 const vaultPasswordHash = (password: string, salt: string) => scryptSync(password, salt, 64).toString('hex');
