@@ -111,6 +111,8 @@ struct NexVaultApp {
     created_share_url: Option<String>,
     preview_file: Option<CloudFile>,
     preview_text: String,
+    preview_bytes: Option<Vec<u8>>,
+    preview_image: Option<egui::TextureHandle>,
     upload_rx: Option<Receiver<UploadUpdate>>,
     upload_jobs: Vec<UploadJob>,
 }
@@ -156,6 +158,8 @@ impl Default for NexVaultApp {
             created_share_url: None,
             preview_file: None,
             preview_text: String::new(),
+            preview_bytes: None,
+            preview_image: None,
             upload_rx: None,
             upload_jobs: Vec::new(),
         }
@@ -330,16 +334,20 @@ impl NexVaultApp {
     fn revoke_share(&mut self,id:&str) {
         match self.auth_request(reqwest::Method::DELETE,&format!("/api/v1/shares/{id}")).send(){Ok(r) if r.status().is_success()=>{self.refresh_shares();self.status="Share link revoked.".into();},Ok(r)=>self.status=Self::api_error(r),Err(e)=>self.status=e.to_string()}
     }
-    fn open_preview(&mut self,file:&CloudFile) {
+    fn open_preview(&mut self,ctx:&egui::Context,file:&CloudFile) {
         let response=self.auth_request(reqwest::Method::GET,&format!("/api/v1/files/{}/download?inline=true",file.id)).send();
         match response {
             Ok(r) if r.status().is_success()=>match r.bytes(){
                 Ok(bytes)=>{
+                    self.preview_image=None;
                     if file.content_type.starts_with("text/")||file.content_type.contains("json")||file.content_type.contains("xml")||file.content_type.contains("javascript"){
                         self.preview_text=String::from_utf8_lossy(&bytes).to_string();
+                    } else if file.content_type.starts_with("image/") {
+                        match image::load_from_memory(&bytes){Ok(img)=>{let rgba=img.to_rgba8();let size=[rgba.width() as usize,rgba.height() as usize];let color=egui::ColorImage::from_rgba_unmultiplied(size,rgba.as_raw());self.preview_image=Some(ctx.load_texture("nexvault-preview",color,egui::TextureOptions::LINEAR));self.preview_text=format!("{} — {} × {}",file.name,size[0],size[1]);},Err(e)=>self.preview_text=format!("Image preview failed: {e}")}
                     } else {
-                        self.preview_text=format!("Preview loaded: {} ({}). This format is not rendered inline in this build; use Download to open it with your Windows app.",file.name,file.content_type);
+                        self.preview_text=format!("{} ({})\nUse Open with Windows to view this file in its default application.",file.name,file.content_type);
                     }
+                    self.preview_bytes=Some(bytes.to_vec());
                     self.preview_file=Some(file.clone());
                 },Err(e)=>self.status=format!("Preview failed: {e}")
             },Ok(r)=>self.status=Self::api_error(r),Err(e)=>self.status=format!("Preview failed: {e}")
@@ -624,7 +632,7 @@ impl eframe::App for NexVaultApp {
                 }
                 Page::Starred => {
                     ui.heading("Starred files and folders");
-                    for item in self.stars.clone(){let kind=item["item_type"].as_str().unwrap_or("");let id=item["item_id"].as_str().unwrap_or("");if kind=="file"{if let Some(file)=self.files.iter().find(|f|f.id==id).cloned(){ui.horizontal(|ui|{ui.label("★");ui.label(&file.name);if ui.button("Open").clicked(){self.open_preview(&file);}if ui.button("Unstar").clicked(){self.toggle_star("file",id);}});}}else if let Some(folder)=self.folders.iter().find(|f|f.id==id){ui.label(format!("★ 📁 {}",folder.name));}}
+                    for item in self.stars.clone(){let kind=item["item_type"].as_str().unwrap_or("");let id=item["item_id"].as_str().unwrap_or("");if kind=="file"{if let Some(file)=self.files.iter().find(|f|f.id==id).cloned(){ui.horizontal(|ui|{ui.label("★");ui.label(&file.name);if ui.button("Open").clicked(){self.open_preview(ctx,&file);}if ui.button("Unstar").clicked(){self.toggle_star("file",id);}});}}else if let Some(folder)=self.folders.iter().find(|f|f.id==id){ui.label(format!("★ 📁 {}",folder.name));}}
                 }
                 Page::Shares => {
                     ui.heading("Shared links");ui.label("Links can have an expiration, optional password, and download limit.");
@@ -639,7 +647,7 @@ impl eframe::App for NexVaultApp {
                     for entry in self.activity.clone(){ui.horizontal(|ui|{ui.label(entry["key_name"].as_str().unwrap_or("API key"));ui.label(entry["method"].as_str().unwrap_or("GET"));ui.label(entry["endpoint"].as_str().unwrap_or("/"));ui.label(format!("HTTP {}",entry["status_code"]));ui.label(entry["created_at"].as_str().unwrap_or(""));});}
                 }
                 Page::Files => {
-                    if let Some(file)=self.preview_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Preview: {}",file.name));if ui.button("Close preview").clicked(){self.preview_file=None;}});ui.separator();ui.add(egui::TextEdit::multiline(&mut self.preview_text).desired_rows(28).desired_width(f32::INFINITY).interactive(false));} else if let Some(file)=self.editor_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Editing: {}",file.name));if ui.button("Back to Drive").clicked(){self.editor_file=None;}if ui.button("Save changes").clicked(){self.save_editor();}});ui.add(egui::TextEdit::multiline(&mut self.editor_text).code_editor().desired_rows(30).desired_width(f32::INFINITY));} else {
+                    if let Some(file)=self.preview_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Preview: {}",file.name));if ui.button("Open with Windows").clicked(){if let Some(bytes)=&self.preview_bytes{let path=std::env::temp_dir().join(&file.name);if fs::write(&path,bytes).is_ok(){let _=std::process::Command::new("cmd").args(["/C","start","",&path.to_string_lossy()]).spawn();}}}if ui.button("Close preview").clicked(){self.preview_file=None;self.preview_image=None;self.preview_bytes=None;}});ui.separator();if let Some(texture)=&self.preview_image{ui.centered_and_justified(|ui|{ui.image((texture.id(),texture.size_vec2()));});}else{ui.add(egui::TextEdit::multiline(&mut self.preview_text).desired_rows(28).desired_width(f32::INFINITY).interactive(false));}} else if let Some(file)=self.editor_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Editing: {}",file.name));if ui.button("Back to Drive").clicked(){self.editor_file=None;}if ui.button("Save changes").clicked(){self.save_editor();}});ui.add(egui::TextEdit::multiline(&mut self.editor_text).code_editor().desired_rows(30).desired_width(f32::INFINITY));} else {
                     ui.horizontal(|ui| {
                         ui.label("Files stored in your private NexVault bucket.");
                         if ui.add_enabled(!self.busy, egui::Button::new("＋ Upload file")).clicked() { self.upload_file(); }
