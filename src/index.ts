@@ -133,6 +133,71 @@ app.post('/api/v1/vault/uploads', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// Folder listing and creation. Folders are metadata only; deleting files is intentionally unsupported.
+app.get('/api/v1/folders', async (req, res, next) => {
+  try {
+    const result = await query('SELECT id, name, parent_id, created_at FROM folders WHERE user_id = $1 ORDER BY name ASC', [req.user!.uid]);
+    const visible = req.user!.authType === 'api_key' && !req.user!.scopeAll
+      ? result.rows.filter(folder => req.user!.folderIds.includes(folder.id))
+      : result.rows;
+    res.json({ folders: visible });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/v1/folders', async (req, res, next) => {
+  try {
+    if (!hasPermission(req, 'files:write')) return jsonError(res, 403, 'Forbidden');
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    if (!name || name.length > 100 || name.includes('/') || name.includes('\\')) return jsonError(res, 400, 'Folder name must be 1 to 100 characters and cannot contain slashes');
+    const parentId = typeof req.body?.parent_id === 'string' ? req.body.parent_id : null;
+    if (parentId) {
+      const parent = await query('SELECT id FROM folders WHERE id = $1 AND user_id = $2', [parentId, req.user!.uid]);
+      if (!parent.rowCount) return jsonError(res, 404, 'Parent folder not found');
+    }
+    const id = randomUUID();
+    await query('INSERT INTO folders (id, user_id, name, parent_id, created_at) VALUES ($1,$2,$3,$4,$5)', [id, req.user!.uid, name, parentId, Date.now()]);
+    res.status(201).json({ id, name, parent_id: parentId });
+  } catch (error) { next(error); }
+});
+
+app.patch('/api/v1/files/:id/folder', async (req, res, next) => {
+  try {
+    if (!hasPermission(req, 'files:write')) return jsonError(res, 403, 'Forbidden');
+    const folderId = req.body?.folder_id === null ? null : (typeof req.body?.folder_id === 'string' ? req.body.folder_id : undefined);
+    if (folderId === undefined) return jsonError(res, 400, 'folder_id must be a folder ID or null');
+    if (folderId) {
+      const folder = await query('SELECT id FROM folders WHERE id = $1 AND user_id = $2', [folderId, req.user!.uid]);
+      if (!folder.rowCount) return jsonError(res, 404, 'Folder not found');
+      if (req.user!.authType === 'api_key' && !req.user!.scopeAll && !req.user!.folderIds.includes(folderId)) return jsonError(res, 403, 'API key is not scoped to this folder');
+    }
+    const file = await query<{id:string;folder_id:string|null}>('SELECT id, folder_id FROM files WHERE id = $1 AND user_id = $2 AND is_vault = FALSE', [req.params.id, req.user!.uid]);
+    if (!file.rowCount || !canAccessFile(req, file.rows[0])) return jsonError(res, 404, 'File not found');
+    await query('UPDATE files SET folder_id = $1 WHERE id = $2 AND user_id = $3', [folderId, req.params.id, req.user!.uid]);
+    res.json({ success: true, folder_id: folderId });
+  } catch (error) { next(error); }
+});
+
+// Text editor save endpoint. Existing file objects are overwritten in place; no delete endpoint is provided.
+app.patch('/api/v1/files/:id/content', async (req, res, next) => {
+  try {
+    if (!hasPermission(req, 'files:write')) return jsonError(res, 403, 'Forbidden');
+    const content = req.body?.content;
+    if (typeof content !== 'string') return jsonError(res, 400, 'content must be text');
+    const bytes = Buffer.from(content, 'utf8');
+    if (bytes.length > 1_000_000) return jsonError(res, 413, 'Text editor limit is 1 MB');
+    const result = await query<{id:string;object_key:string;content_type:string;folder_id:string|null;is_vault:boolean}>(
+      'SELECT id, object_key, content_type, folder_id, is_vault FROM files WHERE id = $1 AND user_id = $2 LIMIT 1',
+      [req.params.id, req.user!.uid]
+    );
+    const file = result.rows[0];
+    if (!file || file.is_vault) return jsonError(res, 404, 'File not found');
+    if (!canAccessFile(req, file)) return jsonError(res, 403, 'API key is not scoped to this file or folder');
+    await uploadObject(file.object_key, Readable.from(bytes), bytes.length, file.content_type || 'text/plain');
+    await query('UPDATE files SET size = $1, content_type = $2 WHERE id = $3 AND user_id = $4', [bytes.length, 'text/plain; charset=utf-8', req.params.id, req.user!.uid]);
+    res.json({ success: true, size: bytes.length });
+  } catch (error) { next(error); }
+});
+
 app.get('/api/v1/account', (req, res) => {
   res.json({ uid: req.user!.uid, authentication: req.user!.authType });
 });
