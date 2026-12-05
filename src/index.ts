@@ -248,6 +248,7 @@ app.patch('/api/v1/files/:id/content', async (req, res, next) => {
 // Storage dashboard summary.
 app.get('/api/v1/dashboard', async (req, res, next) => {
   try {
+    if (!hasPermission(req, 'files:read')) return jsonError(res, 403, 'Forbidden');
     const [summary, largest, recent] = await Promise.all([
       query<{file_count:string;total_bytes:string;public_count:string;private_count:string}>(
         'SELECT COUNT(*)::text AS file_count, COALESCE(SUM(size),0)::text AS total_bytes, COUNT(*) FILTER (WHERE is_public)::text AS public_count, COUNT(*) FILTER (WHERE NOT is_public)::text AS private_count FROM files WHERE user_id=$1 AND is_vault=FALSE AND uploaded=TRUE', [req.user!.uid]),
@@ -261,12 +262,14 @@ app.get('/api/v1/dashboard', async (req, res, next) => {
 // Star and unstar files or folders.
 app.get('/api/v1/stars', async(req,res,next)=>{
   try {
+    if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');
     const result=await query('SELECT item_type,item_id,created_at FROM starred_items WHERE user_id=$1 ORDER BY created_at DESC',[req.user!.uid]);
     res.json({stars:result.rows});
   }catch(error){next(error);}
 });
 app.post('/api/v1/stars', async(req,res,next)=>{
   try {
+    if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');
     const type=req.body?.item_type;
     const id=typeof req.body?.item_id==='string'?req.body.item_id:'';
     if(!['file','folder'].includes(type)||!id) return jsonError(res,400,'item_type and item_id are required');
@@ -279,6 +282,7 @@ app.post('/api/v1/stars', async(req,res,next)=>{
 });
 app.delete('/api/v1/stars/:type/:id',async(req,res,next)=>{
   try{
+    if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');
     if(!['file','folder'].includes(req.params.type))return jsonError(res,400,'Invalid item type');
     await query('DELETE FROM starred_items WHERE user_id=$1 AND item_type=$2 AND item_id=$3',[req.user!.uid,req.params.type,req.params.id]);
     res.json({success:true});
