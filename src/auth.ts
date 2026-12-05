@@ -7,6 +7,9 @@ export type AuthUser = {
   uid: string;
   authType: 'firebase' | 'api_key';
   permissions: string[];
+  scopeAll: boolean;
+  fileIds: string[];
+  folderIds: string[];
 };
 
 declare global {
@@ -30,9 +33,12 @@ async function authenticateBearer(token: string): Promise<AuthUser | null> {
       user_id: string;
       permissions: string[];
       expires_at: string | number | null;
+      scope_all: boolean;
+      file_ids: string[];
+      folder_ids: string[];
       revoked: boolean;
     }>(
-      'SELECT user_id, permissions, expires_at, revoked FROM api_keys WHERE key_hash = $1 LIMIT 1',
+      'SELECT user_id, permissions, expires_at, revoked, scope_all, file_ids, folder_ids FROM api_keys WHERE key_hash = $1 LIMIT 1',
       [hashKey(token)]
     );
     const key = result.rows[0];
@@ -41,7 +47,10 @@ async function authenticateBearer(token: string): Promise<AuthUser | null> {
     return {
       uid: key.user_id,
       authType: 'api_key',
-      permissions: Array.isArray(key.permissions) ? key.permissions : []
+      permissions: Array.isArray(key.permissions) ? key.permissions : [],
+      scopeAll: key.scope_all !== false,
+      fileIds: Array.isArray(key.file_ids) ? key.file_ids : [],
+      folderIds: Array.isArray(key.folder_ids) ? key.folder_ids : []
     };
   }
 
@@ -58,7 +67,10 @@ async function authenticateBearer(token: string): Promise<AuthUser | null> {
     return {
       uid,
       authType: 'firebase',
-      permissions: ['files:read', 'files:write', 'keys:manage']
+      permissions: ['files:read', 'files:write', 'keys:manage'],
+      scopeAll: true,
+      fileIds: [],
+      folderIds: []
     };
   } catch {
     return null;
