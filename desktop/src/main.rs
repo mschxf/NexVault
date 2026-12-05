@@ -66,7 +66,7 @@ struct FoldersResponse { folders: Vec<CloudFolder> }
 struct LoginBundle { token: String, files: Vec<CloudFile>, keys: Vec<ApiKey>, folders: Vec<CloudFolder>, vault_setup_mode: bool }
 #[derive(Clone)]
 struct UploadJob { name: String, sent: u64, total: u64, state: String }
-enum UploadUpdate { Started { name:String, total:u64 }, Progress { name:String, sent:u64, total:u64 }, Finished { name:String, result:Result<(),String> } }
+enum UploadUpdate { Started { name:String, total:u64 }, Progress { name:String, sent:u64, total:u64 }, Finished { name:String, result:Result<(),String> }, QueueFinished }
 struct ProgressReader { cursor: Cursor<Vec<u8>>, tx: Sender<UploadUpdate>, name:String, total:u64 }
 impl Read for ProgressReader { fn read(&mut self, buffer:&mut [u8])->io::Result<usize>{let n=self.cursor.read(buffer)?;if n>0{let sent=self.cursor.position();let _=self.tx.send(UploadUpdate::Progress{name:self.name.clone(),sent,total:self.total});}Ok(n)} }
 #[derive(Deserialize)]
@@ -434,6 +434,7 @@ impl NexVaultApp {
                 })();
                 let _=tx.send(UploadUpdate::Finished{name,result});
             }
+            let _=tx.send(UploadUpdate::QueueFinished);
         });
     }
 
@@ -545,9 +546,9 @@ impl eframe::App for NexVaultApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         ctx.set_visuals(egui::Visuals::light());
         let upload_messages:Vec<UploadUpdate>=if let Some(rx)=&self.upload_rx{let mut v=Vec::new();loop{match rx.try_recv(){Ok(m)=>v.push(m),Err(TryRecvError::Empty)=>break,Err(TryRecvError::Disconnected)=>break}}v}else{Vec::new()};
-        for message in upload_messages { match message { UploadUpdate::Started{name,total}=>{self.upload_jobs.push(UploadJob{name,sent:0,total,state:"Starting".into()});}, UploadUpdate::Progress{name,sent,total}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.sent=sent;j.total=total;j.state="Uploading".into();}}, UploadUpdate::Finished{name,result}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.state=match result{Ok(())=>"Complete".into(),Err(e)=>format!("Failed: {e}")};if j.state=="Complete"{j.sent=j.total;}}}} }
-        if self.upload_rx.as_ref().map(|rx|rx.try_recv()).is_some(){ /* receiver remains polled above */ }
-        if self.upload_rx.as_ref().map(|rx|rx.try_iter().count()==0).unwrap_or(true) && self.upload_jobs.iter().all(|j|j.state=="Complete"||j.state.starts_with("Failed:")){if self.upload_rx.is_some(){self.upload_rx=None;self.busy=false;self.refresh_files();self.status="Upload queue finished.".into();}}
+        let mut queue_finished=false;
+        for message in upload_messages { match message { UploadUpdate::Started{name,total}=>{self.upload_jobs.push(UploadJob{name,sent:0,total,state:"Starting".into()});}, UploadUpdate::Progress{name,sent,total}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.sent=sent;j.total=total;j.state="Uploading".into();}}, UploadUpdate::Finished{name,result}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.state=match result{Ok(())=>"Complete".into(),Err(e)=>format!("Failed: {e}")};if j.state=="Complete"{j.sent=j.total;}}}, UploadUpdate::QueueFinished=>queue_finished=true} }
+        if queue_finished {self.upload_rx=None;self.busy=false;self.refresh_files();self.status="Upload queue finished.".into();}
         let polled=self.login_rx.as_ref().map(|rx|rx.try_recv());
         match polled { Some(Ok(result))=>{self.login_rx=None;self.busy=false;match result{Ok(b)=>{self.token=Some(b.token);self.files=b.files;self.keys=b.keys;self.folders=b.folders;self.vault_setup_mode=b.vault_setup_mode;self.password.clear();self.status=format!("Signed in. {} files loaded.",self.files.len());},Err(e)=>self.status=e}},Some(Err(TryRecvError::Disconnected))=>{self.login_rx=None;self.busy=false;self.status="Sign-in task stopped unexpectedly.".into();},Some(Err(TryRecvError::Empty))|None=>{if self.busy{ctx.request_repaint_after(Duration::from_millis(100));}}}
 
