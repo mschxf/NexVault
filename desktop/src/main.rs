@@ -3,7 +3,7 @@
 use eframe::egui;
 use reqwest::blocking::Client;
 use serde::Deserialize;
-use std::{fs, io::{self, Read, Cursor}, path::PathBuf, sync::mpsc::{self, Receiver, Sender, TryRecvError}, thread, time::Duration};
+use std::{fs, io::{self, Read, Cursor}, path::PathBuf, sync::{Arc, atomic::{AtomicBool, Ordering}, mpsc::{self, Receiver, Sender, TryRecvError}}, thread, time::Duration};
 
 const API_BASE: &str = "https://nexvault-mu5r.onrender.com";
 const FIREBASE_API_KEY: &str = "AIzaSyCVsO9OcmEdr7ZwxUvUfie1TMotLMT08f0";
@@ -82,8 +82,8 @@ struct LoginBundle { token: String, files: Vec<CloudFile>, keys: Vec<ApiKey>, fo
 #[derive(Clone)]
 struct UploadJob { name: String, path: PathBuf, sent: u64, total: u64, state: String }
 enum UploadUpdate { Started { name:String, path:PathBuf, total:u64 }, Progress { name:String, sent:u64, total:u64 }, Finished { name:String, result:Result<(),String> }, QueueFinished }
-struct ProgressReader { cursor: Cursor<Vec<u8>>, tx: Sender<UploadUpdate>, name:String, total:u64 }
-impl Read for ProgressReader { fn read(&mut self, buffer:&mut [u8])->io::Result<usize>{let n=self.cursor.read(buffer)?;if n>0{let sent=self.cursor.position();let _=self.tx.send(UploadUpdate::Progress{name:self.name.clone(),sent,total:self.total});}Ok(n)} }
+struct ProgressReader { cursor: Cursor<Vec<u8>>, tx: Sender<UploadUpdate>, name:String, total:u64, cancel:Arc<AtomicBool> }
+impl Read for ProgressReader { fn read(&mut self, buffer:&mut [u8])->io::Result<usize>{if self.cancel.load(Ordering::Relaxed){return Err(io::Error::new(io::ErrorKind::Interrupted,"Upload canceled"));}let n=self.cursor.read(buffer)?;if n>0{let sent=self.cursor.position();let _=self.tx.send(UploadUpdate::Progress{name:self.name.clone(),sent,total:self.total});}Ok(n)} }
 #[derive(Deserialize)]
 struct KeysResponse { keys: Vec<ApiKey> }
 
@@ -129,6 +129,7 @@ struct NexVaultApp {
     preview_bytes: Option<Vec<u8>>,
     preview_image: Option<egui::TextureHandle>,
     upload_rx: Option<Receiver<UploadUpdate>>,
+    upload_cancel: Option<Arc<AtomicBool>>,
     upload_jobs: Vec<UploadJob>,
 }
 
@@ -176,6 +177,7 @@ impl Default for NexVaultApp {
             preview_bytes: None,
             preview_image: None,
             upload_rx: None,
+            upload_cancel: None,
             upload_jobs: Vec::new(),
         }
     }
@@ -432,18 +434,27 @@ impl NexVaultApp {
         let client=self.client.clone();
         let token=self.token.clone().unwrap_or_default();
         let folder=self.selected_folder.clone();
+        let cancel=Arc::new(AtomicBool::new(false));
+        let worker_cancel=cancel.clone();
         let (tx,rx)=mpsc::channel();
         self.upload_rx=Some(rx);
+        self.upload_cancel=Some(cancel);
         self.busy=true;
         self.status=format!("Queued {} upload(s)…",paths.len());
         self.upload_jobs.clear();
         thread::spawn(move||{
             for path in paths {
                 let name=path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                if worker_cancel.load(Ordering::Relaxed) {
+                    let _=tx.send(UploadUpdate::Started{name:name.clone(),path:path.clone(),total:0});
+                    let _=tx.send(UploadUpdate::Finished{name,result:Err("Canceled".into())});
+                    continue;
+                }
                 let result=(||->Result<(),String>{
                     let bytes=fs::read(&path).map_err(|e|format!("Could not read file: {e}"))?;
                     let total=bytes.len() as u64;
                     let _=tx.send(UploadUpdate::Started{name:name.clone(),path:path.clone(),total});
+                    if worker_cancel.load(Ordering::Relaxed){return Err("Canceled".into());}
                     let mime=mime_from_name(&name);
                     let meta=client.post(format!("{API_BASE}/api/v1/uploads")).bearer_auth(&token)
                         .json(&serde_json::json!({"name":name,"size":total,"content_type":mime,"is_public":false,"folder_id":folder}))
@@ -451,14 +462,15 @@ impl NexVaultApp {
                     if !meta.status().is_success(){let body=meta.text().unwrap_or_default();return Err(format!("Create upload failed: {body}"));}
                     let data=meta.json::<serde_json::Value>().map_err(|e|e.to_string())?;
                     let endpoint=data["upload_endpoint"].as_str().ok_or("Upload endpoint missing")?;
-                    let reader=ProgressReader{cursor:Cursor::new(bytes),tx:tx.clone(),name:name.clone(),total};
+                    let reader=ProgressReader{cursor:Cursor::new(bytes),tx:tx.clone(),name:name.clone(),total,cancel:worker_cancel.clone()};
                     let upload=client.put(format!("{API_BASE}{endpoint}")).bearer_auth(&token)
                         .header(reqwest::header::CONTENT_TYPE,mime)
                         .header(reqwest::header::CONTENT_LENGTH,total.to_string())
-                        .body(reqwest::blocking::Body::new(reader)).send().map_err(|e|format!("Upload failed: {e}"))?;
+                        .body(reqwest::blocking::Body::new(reader)).send().map_err(|e|if worker_cancel.load(Ordering::Relaxed){"Canceled".into()}else{format!("Upload failed: {e}")})?;
                     if !upload.status().is_success(){return Err(upload.text().unwrap_or_else(|_|"Upload failed".into()));}
                     Ok(())
                 })();
+                let result=if worker_cancel.load(Ordering::Relaxed){Err("Canceled".into())}else{result};
                 let _=tx.send(UploadUpdate::Finished{name,result});
             }
             let _=tx.send(UploadUpdate::QueueFinished);
@@ -627,8 +639,8 @@ impl eframe::App for NexVaultApp {
         if !dropped.is_empty(){self.queue_upload_paths(dropped);}
         let upload_messages:Vec<UploadUpdate>=if let Some(rx)=&self.upload_rx{let mut v=Vec::new();loop{match rx.try_recv(){Ok(m)=>v.push(m),Err(TryRecvError::Empty)=>break,Err(TryRecvError::Disconnected)=>break}}v}else{Vec::new()};
         let mut queue_finished=false;
-        for message in upload_messages { match message { UploadUpdate::Started{name,path,total}=>{self.upload_jobs.push(UploadJob{name,path,sent:0,total,state:"Starting".into()});}, UploadUpdate::Progress{name,sent,total}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.sent=sent;j.total=total;j.state="Uploading".into();}}, UploadUpdate::Finished{name,result}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.state=match result{Ok(())=>"Complete".into(),Err(e)=>format!("Failed: {e}")};if j.state=="Complete"{j.sent=j.total;}}}, UploadUpdate::QueueFinished=>queue_finished=true} }
-        if queue_finished {self.upload_rx=None;self.busy=false;self.refresh_files();self.status="Upload queue finished.".into();}
+        for message in upload_messages { match message { UploadUpdate::Started{name,path,total}=>{self.upload_jobs.push(UploadJob{name,path,sent:0,total,state:"Starting".into()});}, UploadUpdate::Progress{name,sent,total}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.sent=sent;j.total=total;j.state="Uploading".into();}}, UploadUpdate::Finished{name,result}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.state=match result{Ok(())=>"Complete".into(),Err(e) if e=="Canceled"=>"Canceled".into(),Err(e)=>format!("Failed: {e}")};if j.state=="Complete"{j.sent=j.total;}}}, UploadUpdate::QueueFinished=>queue_finished=true} }
+        if queue_finished {let canceled=self.upload_cancel.as_ref().map(|c|c.load(Ordering::Relaxed)).unwrap_or(false);self.upload_rx=None;self.upload_cancel=None;self.busy=false;self.refresh_files();self.status=if canceled{"Upload queue canceled.".into()}else{"Upload queue finished.".into()};}
         let polled=self.login_rx.as_ref().map(|rx|rx.try_recv());
         match polled { Some(Ok(result))=>{self.login_rx=None;self.busy=false;match result{Ok(b)=>{self.token=Some(b.token);self.files=b.files;self.keys=b.keys;self.folders=b.folders;self.vault_setup_mode=b.vault_setup_mode;self.password.clear();self.refresh_stars();self.status=format!("Signed in. {} files loaded.",self.files.len());},Err(e)=>self.status=e}},Some(Err(TryRecvError::Disconnected))=>{self.login_rx=None;self.busy=false;self.status="Sign-in task stopped unexpectedly.".into();},Some(Err(TryRecvError::Empty))|None=>{if self.busy{ctx.request_repaint_after(Duration::from_millis(100));}}}
 
@@ -753,6 +765,7 @@ impl eframe::App for NexVaultApp {
                 }
                 Page::Uploads => {
                     ui.heading("Upload manager");
+                    if self.upload_rx.is_some() && ui.button("Cancel upload queue").clicked(){if let Some(cancel)=&self.upload_cancel{cancel.store(true,Ordering::Relaxed);self.status="Canceling uploads…".into();}}
                     if self.upload_jobs.is_empty(){ui.label("No uploads in this session yet.");}
                     let mut retry_path:Option<PathBuf>=None;
                     for job in &self.upload_jobs { let fraction=if job.total==0{0.0}else{job.sent as f32/job.total as f32};ui.group(|ui|{ui.horizontal(|ui|{ui.strong(&job.name);ui.label(&job.state);if job.state.starts_with("Failed:")&&ui.button("Retry").clicked(){retry_path=Some(job.path.clone());}});ui.add(egui::ProgressBar::new(fraction).show_percentage());}); }
