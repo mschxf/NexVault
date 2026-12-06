@@ -1171,23 +1171,6 @@ impl eframe::App for NexVaultApp {
                             if ui.button("Lock now").clicked() { self.vault_token = None; self.vault_files.clear(); self.status = "Personal Vault locked.".into(); }
                         });
                         ui.separator();
-                        ui.collapsing("Danger zone — erase Personal Vault", |ui| {
-                            ui.label("Permanently deletes every file in this vault from Backblaze B2, removes its file records, and resets the vault password.");
-                            if !self.erase_vault_confirm {
-                                if ui.button("Erase Personal Vault…").clicked() {
-                                    self.erase_vault_confirm = true;
-                                }
-                            } else {
-                                ui.colored_label(egui::Color32::from_rgb(255, 120, 110), "This cannot be undone. Files outside your Personal Vault are not affected.");
-                                ui.horizontal(|ui| {
-                                    if ui.button("Cancel").clicked() { self.erase_vault_confirm = false; }
-                                    if ui.button("Permanently erase vault").clicked() {
-                                        self.erase_personal_vault();
-                                    }
-                                });
-                            }
-                        });
-                        ui.separator();
                         let search = self.search.to_lowercase();
                         let files = self.vault_files.clone();
                         egui::Grid::new("vault_grid").striped(true).show(ui, |ui| {
