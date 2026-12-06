@@ -560,6 +560,43 @@ app.delete('/api/v1/keys/:id', async (req, res, next) => {
   }
 });
 
+// Permanently delete one owned Drive file and all of its Backblaze B2 versions.
+app.delete('/api/v1/files/:id', async (req, res, next) => {
+  let client: import('pg').PoolClient | undefined;
+  try {
+    if (req.user!.authType !== 'firebase') return jsonError(res, 403, 'Sign in with your NexVault account to delete files');
+    if (req.body?.confirm !== 'DELETE FILE') return jsonError(res, 400, 'File deletion confirmation is required');
+
+    const found = await query<{ id: string; object_key: string }>(
+      'SELECT id, object_key FROM files WHERE id = $1 AND user_id = $2 AND is_vault = FALSE LIMIT 1',
+      [req.params.id, req.user!.uid]
+    );
+    const file = found.rows[0];
+    if (!file) return jsonError(res, 404, 'File not found');
+
+    // Remove all versions because the Backblaze bucket keeps previous versions.
+    // If the database step later fails, retrying this idempotent deletion is safe.
+    await permanentlyDeleteObject(file.object_key);
+
+    client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query('DELETE FROM starred_items WHERE user_id = $1 AND item_type = \'file\' AND item_id = $2', [req.user!.uid, file.id]);
+    await client.query('UPDATE api_keys SET file_ids = COALESCE((SELECT jsonb_agg(value) FROM jsonb_array_elements_text(file_ids) AS value WHERE value <> $1), \'[]\'::jsonb) WHERE user_id = $2', [file.id, req.user!.uid]);
+    await client.query('DELETE FROM files WHERE id = $1 AND user_id = $2 AND is_vault = FALSE', [file.id, req.user!.uid]);
+    await client.query('COMMIT');
+    res.json({ success: true, deleted: true });
+  } catch (error) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) {
+        console.error('File deletion rollback failed:', rollbackError);
+      }
+    }
+    next(error);
+  } finally {
+    client?.release();
+  }
+});
+
 app.get('/api/v1/files', async (req, res, next) => {
   try {
     if (!hasPermission(req, 'files:read')) return jsonError(res, 403, 'Forbidden');
