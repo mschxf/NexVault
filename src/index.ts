@@ -70,7 +70,9 @@ app.get('/api/v1/public/:id', async (req, res, next) => {
 // Public share links are opaque, revocable tokens; file IDs are never exposed in the URL.
 async function handlePublicShare(req: Request, res: Response, next: NextFunction) {
   try {
-    const tokenHash = keyHash(req.params.token);
+    const token = Array.isArray(req.params.token) ? req.params.token[0] : req.params.token;
+    if (!token) return jsonError(res, 400, 'Invalid share token');
+    const tokenHash = keyHash(token);
     const result = await query<{id:string;object_key:string;name:string;content_type:string;size:string;uploaded:boolean;password_salt:string|null;password_hash:string|null;expires_at:string|null;max_downloads:number|null;download_count:number}>(
       `SELECT s.id, f.object_key, f.name, f.content_type, f.size, f.uploaded, s.password_salt, s.password_hash, s.expires_at, s.max_downloads, s.download_count
        FROM share_links s JOIN files f ON f.id = s.file_id
@@ -82,7 +84,7 @@ async function handlePublicShare(req: Request, res: Response, next: NextFunction
     if (share.password_hash) {
       const password = req.header('x-share-password') || req.body?.password || '';
       if (!password && req.method === 'GET') {
-        res.type('html').send(`<!doctype html><html><head><meta name="viewport" content="width=device-width"><title>NexVault shared file</title></head><body style="font-family:Arial;max-width:420px;margin:12vh auto;padding:24px"><h2>Protected NexVault link</h2><p>Enter the password provided by the sender.</p><form method="post" action="/api/v1/share/${encodeURIComponent(req.params.token)}"><input name="password" type="password" required minlength="8" style="box-sizing:border-box;width:100%;padding:12px;margin:12px 0"><button style="padding:12px 20px">Download file</button></form></body></html>`);
+        res.type('html').send(`<!doctype html><html><head><meta name="viewport" content="width=device-width"><title>NexVault shared file</title></head><body style="font-family:Arial;max-width:420px;margin:12vh auto;padding:24px"><h2>Protected NexVault link</h2><p>Enter the password provided by the sender.</p><form method="post" action="/api/v1/share/${encodeURIComponent(token)}"><input name="password" type="password" required minlength="8" style="box-sizing:border-box;width:100%;padding:12px;margin:12px 0"><button style="padding:12px 20px">Download file</button></form></body></html>`);
         return;
       }
       const actual = Buffer.from(vaultPasswordHash(String(password), share.password_salt || ''), 'hex');
@@ -119,7 +121,7 @@ app.get('/api/v1/vault/status', async (req, res, next) => {
   try {
     if (req.user!.authType !== 'firebase') return jsonError(res, 403, 'Firebase login required');
     const result = await query('SELECT user_id FROM vault_credentials WHERE user_id = $1 LIMIT 1', [req.user!.uid]);
-    res.json({ configured: result.rowCount > 0 });
+    res.json({ configured: (result.rowCount ?? result.rows.length) > 0 });
   } catch (error) { next(error); }
 });
 
@@ -463,7 +465,16 @@ app.delete('/api/v1/keys/:id', async (req, res, next) => {
 app.get('/api/v1/files', async (req, res, next) => {
   try {
     if (!hasPermission(req, 'files:read')) return jsonError(res, 403, 'Forbidden');
-    const result = await query(
+    const result = await query<{
+      id: string;
+      name: string;
+      content_type: string;
+      size: string;
+      is_public: boolean;
+      created_at: string;
+      uploaded: boolean;
+      folder_id: string | null;
+    }>(
       `SELECT id, name, content_type, size, is_public, created_at, uploaded, folder_id
        FROM files WHERE user_id = $1 AND is_vault = FALSE ORDER BY created_at DESC`,
       [req.user!.uid]
