@@ -113,6 +113,7 @@ struct NexVaultApp {
     status: String,
     busy: bool,
     search: String,
+    selected_file_ids: Vec<String>,
     vault_password: String,
     vault_token: Option<String>,
     vault_files: Vec<CloudFile>,
@@ -170,6 +171,7 @@ impl Default for NexVaultApp {
             status: "Sign in to your NexVault account.".into(),
             busy: false,
             search: String::new(),
+            selected_file_ids: Vec::new(),
             vault_password: String::new(),
             vault_token: None,
             vault_files: Vec::new(),
@@ -666,13 +668,13 @@ fn mime_from_name(name: &str) -> &'static str {
 
 fn apply_nexvault_theme(ctx: &egui::Context) {
     let mut visuals = egui::Visuals::dark();
-    let bg = egui::Color32::from_rgb(8, 10, 12);
-    let panel = egui::Color32::from_rgb(19, 26, 23);
-    let panel_deep = egui::Color32::from_rgb(14, 20, 18);
-    let raised = egui::Color32::from_rgb(26, 36, 32);
-    let acid = egui::Color32::from_rgb(199, 243, 107);
-    let text = egui::Color32::from_rgb(241, 244, 239);
-    let muted = egui::Color32::from_rgb(146, 156, 149);
+    let bg = egui::Color32::from_rgb(5, 7, 12);
+    let panel = egui::Color32::from_rgb(12, 17, 27);
+    let panel_deep = egui::Color32::from_rgb(8, 11, 18);
+    let raised = egui::Color32::from_rgb(19, 29, 45);
+    let acid = egui::Color32::from_rgb(35, 125, 255);
+    let text = egui::Color32::from_rgb(255, 255, 255);
+    let muted = egui::Color32::from_rgb(150, 165, 190);
     let line = egui::Color32::from_rgba_unmultiplied(255, 255, 255, 28);
 
     visuals.dark_mode = true;
@@ -684,7 +686,7 @@ fn apply_nexvault_theme(ctx: &egui::Context) {
     visuals.hyperlink_color = acid;
     visuals.warn_fg_color = egui::Color32::from_rgb(237, 196, 126);
     visuals.error_fg_color = egui::Color32::from_rgb(255, 154, 142);
-    visuals.selection.bg_fill = egui::Color32::from_rgb(54, 75, 39);
+    visuals.selection.bg_fill = egui::Color32::from_rgb(24, 67, 125);
     visuals.selection.stroke = egui::Stroke::new(1.0, acid);
 
     visuals.widgets.noninteractive.bg_fill = panel;
@@ -693,7 +695,7 @@ fn apply_nexvault_theme(ctx: &egui::Context) {
     visuals.widgets.inactive.bg_fill = raised;
     visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, line);
     visuals.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, text);
-    visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(43, 58, 43);
+    visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(28, 74, 132);
     visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, acid);
     visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.0, text);
     visuals.widgets.active.bg_fill = acid;
@@ -730,7 +732,10 @@ impl eframe::App for NexVaultApp {
             egui::CentralPanel::default().show(ctx, |ui| {
                 ui.vertical_centered(|ui| {
                     ui.add_space(55.0);
-                    ui.heading("NEXVAULT");
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("▰").size(34.0).strong().color(egui::Color32::from_rgb(35,125,255)));
+                        ui.heading("NEXVAULT");
+                    });
                     ui.label("YOUR FILES. YOUR CLOUD.");
                     ui.add_space(24.0);
                     ui.set_max_width(380.0);
@@ -743,7 +748,7 @@ impl eframe::App for NexVaultApp {
                     ui.label("Password");
                     ui.add(egui::TextEdit::singleline(&mut self.password).password(true));
                     if self.is_signup {
-                        ui.label(egui::RichText::new("Use at least 8 characters.").size(10.0).color(egui::Color32::from_rgb(146,156,149)));
+                        ui.label(egui::RichText::new("Use at least 8 characters.").size(10.0).color(egui::Color32::from_rgb(150,165,190)));
                         ui.add_space(12.0);
                         ui.group(|ui| {
                             ui.label(egui::RichText::new("Before creating your account").strong());
@@ -786,13 +791,13 @@ impl eframe::App for NexVaultApp {
             return;
         }
 
-        if self.page != Page::Vault { egui::SidePanel::left("sidebar").resizable(false).default_width(190.0).show(ctx, |ui| {
+        { egui::SidePanel::left("sidebar").resizable(false).default_width(190.0).show(ctx, |ui| {
             ui.add_space(22.0);
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("N").strong().size(20.0).color(egui::Color32::from_rgb(199, 243, 107)));
+                ui.label(egui::RichText::new("▰").strong().size(24.0).color(egui::Color32::from_rgb(55,145,255)));
                 ui.heading("NEXVAULT");
             });
-            ui.label(egui::RichText::new("YOUR CLOUD WORKSPACE").size(9.0).color(egui::Color32::from_rgb(120, 135, 125)));
+            ui.label(egui::RichText::new("YOUR CLOUD WORKSPACE").size(9.0).color(egui::Color32::from_rgb(115,135,165)));
             ui.add_space(24.0);
             if ui.add_sized([ui.available_width(), 38.0], egui::Button::new("＋   New upload")).clicked() && self.page == Page::Files { self.upload_file(); }
             ui.add_space(14.0);
@@ -815,7 +820,7 @@ impl eframe::App for NexVaultApp {
             });
         }); }
 
-        if self.page != Page::Vault { egui::TopBottomPanel::top("topbar").show(ctx, |ui| {
+        { egui::TopBottomPanel::top("topbar").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.heading(match self.page { Page::Dashboard => "Overview", Page::Files => "My Drive", Page::Uploads => "Upload manager", Page::Starred => "Starred", Page::Shares => "Shared links", Page::Activity => "API activity", Page::Vault => "Personal Vault", Page::ApiKeys => "API keys", Page::Settings => "Settings" });
                 ui.add_space(18.0);
@@ -902,7 +907,7 @@ impl eframe::App for NexVaultApp {
                                 if !file.name.to_lowercase().contains(&search) { continue; }
                                 egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(17,24,21)).show(ui,|ui|{
                                     ui.horizontal(|ui|{
-                                        ui.label(egui::RichText::new("★").color(egui::Color32::from_rgb(199,243,107)).size(18.0));
+                                        ui.label(egui::RichText::new("★").color(egui::Color32::from_rgb(55, 145, 255)).size(18.0));
                                         ui.vertical(|ui|{
                                             ui.label(egui::RichText::new(&file.name).strong());
                                             ui.label(egui::RichText::new(format!("{} · {}",file.size_text(),file.timestamp_text())).size(10.0).color(egui::Color32::from_rgb(146,156,149)));
@@ -946,7 +951,7 @@ impl eframe::App for NexVaultApp {
                     });
                     ui.add_space(12.0);
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new("Folder").color(egui::Color32::from_rgb(146, 156, 149)));
+                        ui.label(egui::RichText::new("Folder").color(egui::Color32::from_rgb(150,165,190)));
                         egui::ComboBox::from_id_salt("folder_picker").selected_text(self.selected_folder.as_ref().and_then(|id|self.folders.iter().find(|f|&f.id==id).map(|f|f.name.clone())).unwrap_or_else(||"All files".into())).show_ui(ui,|ui|{if ui.selectable_label(self.selected_folder.is_none(),"All files").clicked(){self.selected_folder=None;}for folder in &self.folders{if ui.selectable_label(self.selected_folder.as_ref()==Some(&folder.id),&folder.name).clicked(){self.selected_folder=Some(folder.id.clone());}}});
                         ui.add_space(8.0);
                         ui.add_sized([190.0, 30.0], egui::TextEdit::singleline(&mut self.new_folder_name).hint_text("New folder name"));
@@ -982,7 +987,7 @@ impl eframe::App for NexVaultApp {
                                 for (index, file) in visible_files.iter().enumerate() {
                                     let starred = self.is_starred("file", &file.id);
                                     egui::Frame::group(ui.style())
-                                        .fill(egui::Color32::from_rgb(17, 24, 21))
+                                        .fill(egui::Color32::from_rgb(12, 19, 31))
                                         .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(255,255,255,22)))
                                         .inner_margin(egui::Margin::same(13))
                                         .show(ui, |ui| {
@@ -998,7 +1003,7 @@ impl eframe::App for NexVaultApp {
                                                 });
                                             });
                                             ui.add_space(8.0);
-                                            ui.label(egui::RichText::new(format!("Uploaded  {}", file.timestamp_text())).size(9.0).color(egui::Color32::from_rgb(120,135,125)));
+                                            ui.label(egui::RichText::new(format!("Uploaded  {}", file.timestamp_text())).size(9.0).color(egui::Color32::from_rgb(115,135,165)));
                                             ui.add_space(7.0);
                                             ui.horizontal_wrapped(|ui| {
                                                 if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Preview")).clicked(){self.open_preview(ctx, file);}
@@ -1032,8 +1037,8 @@ impl eframe::App for NexVaultApp {
                                 if self.vault_password.len() < 8 { self.status = "Use at least 8 characters.".into(); }
                                 else { self.unlock_vault(); }
                             }
-                            if ui.button(if self.vault_setup_mode { "I already have a vault — unlock" } else { "Set up a new vault" }).clicked() {
-                                self.vault_setup_mode = !self.vault_setup_mode;
+                            if !self.vault_setup_mode {
+                                ui.label(egui::RichText::new("One Personal Vault is available for each account.").size(10.0).color(egui::Color32::from_rgb(150,165,190)));
                             }
                         });});
                     } else {
