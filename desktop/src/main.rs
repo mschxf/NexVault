@@ -875,7 +875,7 @@ impl eframe::App for NexVaultApp {
             ui.horizontal(|ui| {
                 ui.heading(match self.page { Page::Dashboard => "Overview", Page::Files => "My Drive", Page::Uploads => "Upload manager", Page::Starred => "Starred", Page::Shares => "Shared links", Page::Activity => "API activity", Page::Vault => "Personal Vault", Page::ApiKeys => "API keys", Page::Settings => "Settings" });
                 ui.add_space(18.0);
-                ui.label(egui::RichText::new("⌕").size(18.0).color(egui::Color32::from_rgb(199, 243, 107)));
+                ui.label(egui::RichText::new("⌕").size(18.0).color(egui::Color32::from_rgb(55,145,255)));
                 ui.add_sized([320.0, 34.0], egui::TextEdit::singleline(&mut self.search).hint_text("Search your files and folders…"));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Refresh").clicked() {
@@ -948,7 +948,7 @@ impl eframe::App for NexVaultApp {
                 }
                 Page::Starred => {
                     ui.heading("Starred files and folders");
-                    ui.label(egui::RichText::new("Your saved shortcuts, all in one place.").color(egui::Color32::from_rgb(146,156,149)));
+                    ui.label(egui::RichText::new("Your saved shortcuts, all in one place.").color(egui::Color32::from_rgb(150,165,190)));
                     let search = self.search.to_lowercase();
                     for item in self.stars.clone(){
                         let kind=item["item_type"].as_str().unwrap_or("");
@@ -956,7 +956,7 @@ impl eframe::App for NexVaultApp {
                         if kind=="file" {
                             if let Some(file)=self.files.iter().find(|f|f.id==id).cloned() {
                                 if !file.name.to_lowercase().contains(&search) { continue; }
-                                egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(17,24,21)).show(ui,|ui|{
+                                egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(12,19,31)).show(ui,|ui|{
                                     ui.horizontal(|ui|{
                                         ui.label(egui::RichText::new("★").color(egui::Color32::from_rgb(55, 145, 255)).size(18.0));
                                         ui.vertical(|ui|{
@@ -971,7 +971,7 @@ impl eframe::App for NexVaultApp {
                         } else if let Some(folder_name)=self.folders.iter().find(|f|f.id==id).map(|f|f.name.clone()) {
                             if !folder_name.to_lowercase().contains(&search) { continue; }
                             ui.horizontal(|ui|{
-                                ui.label(egui::RichText::new(format!("★  📁 {}",folder_name)).color(egui::Color32::from_rgb(199,243,107)));
+                                ui.label(egui::RichText::new(format!("★  📁 {}",folder_name)).color(egui::Color32::from_rgb(55,145,255)));
                                 if ui.button("Unstar").clicked(){self.toggle_star("folder",id);}
                             });
                         }
@@ -1044,7 +1044,12 @@ impl eframe::App for NexVaultApp {
                                         .show(ui, |ui| {
                                             ui.set_min_width(300.0);
                                             ui.horizontal(|ui| {
-                                                ui.label(egui::RichText::new("▤").size(22.0).color(egui::Color32::from_rgb(199,243,107)));
+                                                let mut selected = self.selected_file_ids.contains(&file.id);
+                                                if ui.checkbox(&mut selected, "").changed() {
+                                                    if selected { self.selected_file_ids.push(file.id.clone()); }
+                                                    else { self.selected_file_ids.retain(|id| id != &file.id); }
+                                                }
+                                                ui.label(egui::RichText::new("▤").size(22.0).color(egui::Color32::from_rgb(55,145,255)));
                                                 ui.vertical(|ui| {
                                                     ui.label(egui::RichText::new(&file.name).strong().size(13.0));
                                                     ui.label(egui::RichText::new(format!("{}  ·  {}", file.size_text(), if file.is_public {"Public"} else {"Private"})).size(10.0).color(egui::Color32::from_rgb(146,156,149)));
