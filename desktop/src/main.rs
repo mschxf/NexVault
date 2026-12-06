@@ -126,6 +126,8 @@ struct NexVaultApp {
     vault_password: String,
     vault_token: Option<String>,
     vault_files: Vec<CloudFile>,
+    vault_selected_ids: Vec<String>,
+    vault_delete_confirm: bool,
     vault_setup_mode: bool,
     erase_vault_confirm: bool,
     delete_selected_confirm: bool,
@@ -188,6 +190,8 @@ impl Default for NexVaultApp {
             vault_password: String::new(),
             vault_token: None,
             vault_files: Vec::new(),
+            vault_selected_ids: Vec::new(),
+            vault_delete_confirm: false,
             vault_setup_mode: true,
             erase_vault_confirm: false,
             delete_selected_confirm: false,
@@ -291,7 +295,7 @@ impl NexVaultApp {
     fn refresh_vault(&mut self) {
         match self.vault_request(reqwest::Method::GET, "/api/v1/vault/files").send() {
             Ok(response) if response.status().is_success() => match response.json::<FilesResponse>() {
-                Ok(data) => { self.vault_files = data.files; self.status = format!("{} vault files loaded.", self.vault_files.len()); }
+                Ok(data) => { self.vault_files = data.files; self.vault_selected_ids.retain(|id| self.vault_files.iter().any(|f| &f.id == id)); self.status = format!("{} vault files loaded.", self.vault_files.len()); }
                 Err(e) => self.status = format!("Could not read vault files: {e}"),
             },
             Ok(response) => { self.vault_token = None; self.status = Self::api_error(response); }
@@ -307,6 +311,7 @@ impl NexVaultApp {
             Ok(response) if response.status().is_success() => {
                 self.vault_token = None;
                 self.vault_files.clear();
+                self.vault_selected_ids.clear();
                 self.vault_password.clear();
                 self.vault_setup_mode = true;
                 self.erase_vault_confirm = false;
@@ -315,6 +320,24 @@ impl NexVaultApp {
             Ok(response) => self.status = Self::api_error(response),
             Err(e) => self.status = format!("Network error: {e}"),
         }
+    }
+
+    fn delete_selected_vault_files(&mut self) {
+        let ids = self.vault_selected_ids.clone();
+        if ids.is_empty() { return; }
+        for id in &ids {
+            let response = self.vault_request(reqwest::Method::DELETE, &format!("/api/v1/vault/files/{id}"))
+                .json(&serde_json::json!({ "confirm": "DELETE VAULT FILE" })).send();
+            match response {
+                Ok(r) if r.status().is_success() => {},
+                Ok(r) => { self.status = Self::api_error(r); return; }
+                Err(e) => { self.status = format!("Delete failed: {e}"); return; }
+            }
+        }
+        self.vault_selected_ids.clear();
+        self.vault_delete_confirm = false;
+        self.status = format!("{} file(s) permanently deleted.", ids.len());
+        self.refresh_vault();
     }
 
     fn upload_vault_file(&mut self) {
@@ -1267,32 +1290,80 @@ impl eframe::App for NexVaultApp {
                         }
                     } else {
                         ui.horizontal(|ui| {
-                            ui.label("Your private files");
-                            if ui.button("＋ Upload").clicked() { self.upload_vault_file(); }
-                            if ui.button("Lock").clicked() { self.vault_token = None; self.vault_files.clear(); self.status = "Vault locked.".into(); }
+                            ui.heading("My private files");
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.button("Lock").clicked() {
+                                    self.vault_token = None; self.vault_files.clear(); self.vault_selected_ids.clear();
+                                    self.preview_is_vault = false; self.status = "Vault locked.".into();
+                                }
+                                if ui.button("＋ Upload").clicked() { self.upload_vault_file(); }
+                            });
                         });
+                        ui.label("Your private files are only visible while your Vault is unlocked.");
                         ui.separator();
                         let search = self.search.to_lowercase();
                         let files = self.vault_files.clone();
-                        if files.is_empty() {
-                            ui.add_space(24.0);
-                            ui.vertical_centered(|ui| { ui.heading("Your vault is empty"); ui.label("Click Upload to add your first file."); });
-                        }
-                        for file in files.into_iter().filter(|f| f.name.to_lowercase().contains(&search)) {
-                            egui::Frame::group(ui.style()).show(ui, |ui| {
-                                ui.horizontal(|ui| {
-                                    ui.label(if file.content_type.starts_with("image/") { "▧" } else { "▤" });
-                                    ui.vertical(|ui| {
-                                        ui.strong(&file.name);
-                                        ui.label(format!("{} · {}", file.size_text(), if file.uploaded { "Ready" } else { "Uploading" }));
-                                    });
-                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        if ui.button("Download").clicked() { self.download_vault_file(&file); }
-                                        if ui.add_enabled(file.uploaded, egui::Button::new("Preview")).clicked() { self.open_vault_preview(ctx, &file); }
-                                    });
-                                });
+                        let visible: Vec<CloudFile> = files.into_iter().filter(|f| f.name.to_lowercase().contains(&search)).collect();
+                        ui.horizontal(|ui| {
+                            let all_selected = !visible.is_empty() && visible.iter().all(|f| self.vault_selected_ids.contains(&f.id));
+                            if ui.checkbox(&mut {all_selected}, "Select all").changed() {
+                                if all_selected {
+                                    for f in &visible { if !self.vault_selected_ids.contains(&f.id) { self.vault_selected_ids.push(f.id.clone()); } }
+                                } else {
+                                    self.vault_selected_ids.retain(|id| !visible.iter().any(|f| &f.id == id));
+                                }
+                            }
+                            ui.label(format!("{} selected", self.vault_selected_ids.len()));
+                            if !self.vault_selected_ids.is_empty() {
+                                if !self.vault_delete_confirm {
+                                    if ui.button("Delete selected").clicked() { self.vault_delete_confirm = true; }
+                                } else {
+                                    ui.colored_label(egui::Color32::from_rgb(255, 120, 110), "Permanently delete?");
+                                    if ui.button("Confirm delete").clicked() { self.delete_selected_vault_files(); }
+                                    if ui.button("Cancel").clicked() { self.vault_delete_confirm = false; }
+                                }
+                                if ui.button("Clear").clicked() { self.vault_selected_ids.clear(); self.vault_delete_confirm = false; }
+                            }
+                        });
+                        ui.separator();
+                        if visible.is_empty() {
+                            ui.add_space(28.0);
+                            ui.vertical_centered(|ui| {
+                                ui.heading(if self.search.trim().is_empty() { "Your Vault is empty" } else { "No files found" });
+                                ui.label(if self.search.trim().is_empty() { "Upload a file to get started." } else { "Try a different search." });
+                                if self.search.trim().is_empty() && ui.button("＋ Upload your first file").clicked() { self.upload_vault_file(); }
                             });
                         }
+                        egui::ScrollArea::vertical().show(ui, |ui| {
+                            for file in visible {
+                                egui::Frame::group(ui.style()).show(ui, |ui| {
+                                    ui.horizontal(|ui| {
+                                        let mut selected = self.vault_selected_ids.contains(&file.id);
+                                        if ui.checkbox(&mut selected, "").changed() {
+                                            if selected { self.vault_selected_ids.push(file.id.clone()); }
+                                            else { self.vault_selected_ids.retain(|id| id != &file.id); }
+                                            self.vault_delete_confirm = false;
+                                        }
+                                        let icon = if file.content_type.starts_with("image/") { "▧" } else { "▤" };
+                                        if ui.add_enabled(file.uploaded, egui::Button::new(icon).frame(false)).clicked() {
+                                            self.open_vault_preview(ctx, &file);
+                                        }
+                                        ui.vertical(|ui| {
+                                            if ui.add_enabled(file.uploaded, egui::Button::new(egui::RichText::new(&file.name).strong()).frame(false)).clicked() {
+                                                self.open_vault_preview(ctx, &file);
+                                            }
+                                            ui.label(format!("{}  ·  {}", file.size_text(), if file.uploaded { "Ready" } else { "Uploading" }));
+                                        });
+                                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                            if ui.add_enabled(file.uploaded, egui::Button::new("Preview")).clicked() { self.open_vault_preview(ctx, &file); }
+                                            if ui.add_enabled(file.uploaded, egui::Button::new("Download")).clicked() { self.download_vault_file(&file); }
+                                        });
+                                    });
+                                });
+                                ui.add_space(3.0);
+                            }
+                        });
+                    }
                     }
                 }
                 Page::ApiKeys => {
