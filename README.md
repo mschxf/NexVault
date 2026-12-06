@@ -1,62 +1,75 @@
-# NexVault API (Render / Node.js / TypeScript)
+# NexVault
 
-This is the Render/Node conversion of the uploaded Cloudflare Worker API. It keeps Firebase ID-token authentication and NexVault API keys, replaces Cloudflare D1 with PostgreSQL, and replaces DigitalOcean Spaces presigned URLs with server-side Backblaze B2 streaming.
+NexVault is a desktop file manager for keeping your files organized in one place. It brings everyday file management and API access together in a single app.
 
-## Routes
+## What you can do
 
-- `GET /health` — health check.
-- `GET /api/v1/account` — authenticated account details.
-- `POST /api/v1/keys` — Firebase-authenticated API-key creation.
-- `GET /api/v1/files` — list the authenticated user's files.
-- `POST /api/v1/uploads` — create file metadata and return an upload endpoint.
-- `PUT /api/v1/files/:id/content` — stream raw file bytes through this API to B2.
-- `GET /api/v1/files/:id/download` — stream a private file through this API.
-- `GET /api/v1/public/:id` — stream a file marked public; no login required.
+- **Manage your files** — browse your vault, create folders, and organize your uploads.
+- **Find files quickly** — use search, timestamps, and starred files to get back to things you use often.
+- **Upload files** — add files to your vault and track their progress in the upload queue.
+- **Manage transfers** — monitor uploads and cancel the queue when needed.
+- **Share files** — create and manage share links for files.
+- **Use API keys** — create keys for apps and projects, choose read or write access, and limit a key to selected files or folders.
+- **Review your storage** — see an overview of your files and storage usage.
 
-All authenticated routes use `Authorization: Bearer <Firebase ID token or NexVault API key>`.
+## The desktop app
 
-## Local setup
+The main NexVault client is a Windows desktop application built with Rust. The goal is to make your cloud files feel like they're in a familiar file manager, without making you work through a complicated dashboard.
 
-1. Install Node.js 22 or newer.
-2. Copy `.env.example` to `.env` and fill in the values.
-3. Create a PostgreSQL database and run `schema.sql` against it.
-4. Run `npm install`.
-5. Run `npm run dev`.
-6. Check `http://localhost:3000/health`.
+The interface includes a file and folder view, search, starred items, timestamps, upload progress, sharing tools, storage information, and API key management.
 
-Never commit `.env` or share B2 application keys. Use a bucket-restricted Backblaze application key with read/write access to the NexVault bucket.
+## API access
 
-## Upload protocol
+NexVault also provides an API for working with files from other applications and projects.
 
-1. Send authenticated JSON to `POST /api/v1/uploads`:
+API keys can be configured with:
+- Read access
+- Write access
+- Access to all files, or only selected files and folders
 
-   `{ "name": "hello.txt", "size": 12, "content_type": "text/plain", "is_public": false }`
+Keep API keys private. Only give a key the permissions its application actually needs.
 
-2. The API returns `file_id` and `upload_endpoint`.
-3. Send the exact raw file bytes using `PUT /api/v1/files/FILE_ID/content`, with the same Bearer token, `Content-Type` and exact `Content-Length`.
-4. The API streams the request body to B2 and marks the file uploaded.
+## Project layout
 
-This initial implementation uses a single S3 PutObject operation, with a maximum file size of 5 GB. Multipart uploads for larger files are not implemented yet.
+- `desktop/` — Rust desktop application.
+- `src/` — NexVault API source.
+- `website/` — NexVault website.
+- `schema.sql` — database schema.
 
-## Render deployment
+## Development
 
-- Create a Render **Web Service** from this repository.
-- Runtime: Node.
-- Build command: `npm install && npm run build`.
-- Start command: `npm start`.
-- Add all environment variables from `.env.example` in Render's Environment page.
-- Set `NODE_ENV=production`.
-- Set `DATABASE_URL` to your PostgreSQL connection string.
-- Run `schema.sql` once against that PostgreSQL database before testing API routes.
+### Desktop app
 
-Render supplies `PORT` automatically; the server reads it.
+You need Rust and Cargo installed.
 
-## Important differences from the Worker API
+```powershell
+cd desktop
+cargo run
+```
 
-- Cloudflare D1 is replaced by PostgreSQL.
-- DigitalOcean Spaces is replaced by Backblaze B2's S3-compatible endpoint.
-- Firebase ID tokens are verified locally against Google's published signing keys and the configured Firebase project ID.
-- Uploads and downloads are streamed through this server; no temporary B2 URLs are returned.
-- The upload contract changes: create metadata first, then PUT the raw bytes to the returned endpoint. Update the Rust app to follow this two-step flow.
+To build a release executable:
 
-The server needs to stay online while transfers are in progress. Hosting request-size, duration, and bandwidth limits still apply; test large files before relying on this for production workloads.
+```powershell
+cargo build --release
+```
+
+The executable is created at:
+
+```text
+desktop/target/release/nexvault-desktop.exe
+```
+
+### API
+
+You need Node.js and npm installed. Copy `.env.example` to `.env`, fill in the required configuration, then install dependencies and start the development server:
+
+```bash
+npm install
+npm run dev
+```
+
+Do not commit your `.env` file or publish API keys and other credentials.
+
+## Status
+
+NexVault is actively being developed. Features and setup steps may change as the app grows.
