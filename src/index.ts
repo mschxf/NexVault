@@ -227,6 +227,31 @@ app.get('/api/v1/vault/files', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.delete('/api/v1/vault/files/:id', async (req, res, next) => {
+  let client: import('pg').PoolClient | undefined;
+  try {
+    if (!requireVault(req, res)) return;
+    if (req.body?.confirm !== 'DELETE VAULT FILE') return jsonError(res, 400, 'Confirmation phrase does not match');
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const found = await client.query<{ id: string; object_key: string }>(
+      'SELECT id, object_key FROM files WHERE id = $1 AND user_id = $2 AND is_vault = TRUE FOR UPDATE',
+      [req.params.id, req.user!.uid]
+    );
+    if (!found.rowCount) {
+      await client.query('ROLLBACK');
+      return jsonError(res, 404, 'Vault file not found');
+    }
+    await permanentlyDeleteObject(found.rows[0].object_key);
+    await client.query('DELETE FROM files WHERE id = $1 AND user_id = $2 AND is_vault = TRUE', [req.params.id, req.user!.uid]);
+    await client.query('COMMIT');
+    res.json({ success: true });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (rollbackError) { console.error('Vault file delete rollback failed:', rollbackError); } }
+    next(error);
+  } finally { client?.release(); }
+});
+
 app.post('/api/v1/vault/uploads', async (req, res, next) => {
   try {
     if (!requireVault(req, res)) return;
