@@ -63,7 +63,14 @@ struct ApiKey {
     expires_at: Option<i64>,
     #[serde(default)]
     revoked: bool,
+    #[serde(default = "default_scope_all")]
+    scope_all: bool,
+    #[serde(default)]
+    file_ids: Vec<String>,
+    #[serde(default)]
+    folder_ids: Vec<String>,
 }
+fn default_scope_all() -> bool { true }
 fn default_key_name() -> String { "Unnamed key".to_owned() }
 
 #[derive(Deserialize)]
@@ -116,6 +123,12 @@ struct NexVaultApp {
     new_key_scope_all: bool,
     new_key_file_ids: Vec<String>,
     new_key_folder_ids: Vec<String>,
+    editing_key_id: Option<String>,
+    edit_key_read: bool,
+    edit_key_write: bool,
+    edit_scope_all: bool,
+    edit_file_ids: Vec<String>,
+    edit_folder_ids: Vec<String>,
     dashboard: serde_json::Value,
     stars: Vec<serde_json::Value>,
     shares: Vec<serde_json::Value>,
@@ -164,6 +177,12 @@ impl Default for NexVaultApp {
             new_key_scope_all: true,
             new_key_file_ids: Vec::new(),
             new_key_folder_ids: Vec::new(),
+            editing_key_id: None,
+            edit_key_read: true,
+            edit_key_write: false,
+            edit_scope_all: true,
+            edit_file_ids: Vec::new(),
+            edit_folder_ids: Vec::new(),
             dashboard: serde_json::json!({}),
             stars: Vec::new(),
             shares: Vec::new(),
@@ -557,6 +576,33 @@ impl NexVaultApp {
             .json(&serde_json::json!({ "name": name })).send();
         match response {
             Ok(response) if response.status().is_success() => { self.status = "API key renamed.".into(); self.refresh_keys(); }
+            Ok(response) => self.status = Self::api_error(response),
+            Err(e) => self.status = format!("Network error: {e}"),
+        }
+    }
+
+    fn save_key_access(&mut self) {
+        let Some(id) = self.editing_key_id.clone() else { return; };
+        let mut permissions = Vec::new();
+        if self.edit_key_read { permissions.push("files:read"); }
+        if self.edit_key_write { permissions.push("files:write"); }
+        if permissions.is_empty() { self.status = "Select at least one permission.".into(); return; }
+        if !self.edit_scope_all && self.edit_file_ids.is_empty() && self.edit_folder_ids.is_empty() {
+            self.status = "Select at least one file or folder, or allow all files.".into(); return;
+        }
+        let body = serde_json::json!({
+            "permissions": permissions,
+            "scope_all": self.edit_scope_all,
+            "file_ids": self.edit_file_ids,
+            "folder_ids": self.edit_folder_ids
+        });
+        let response = self.auth_request(reqwest::Method::PATCH, &format!("/api/v1/keys/{id}")).json(&body).send();
+        match response {
+            Ok(response) if response.status().is_success() => {
+                self.status = "API key access updated.".into();
+                self.editing_key_id = None;
+                self.refresh_keys();
+            }
             Ok(response) => self.status = Self::api_error(response),
             Err(e) => self.status = format!("Network error: {e}"),
         }
@@ -982,6 +1028,7 @@ impl eframe::App for NexVaultApp {
                     ui.heading("Existing keys");
                     let mut rename: Option<(String, String)> = None;
                     let mut revoke: Option<String> = None;
+                    let mut edit_access: Option<ApiKey> = None;
                     for key in &mut self.keys {
                         ui.horizontal(|ui| {
                             ui.add_enabled(!key.revoked, egui::TextEdit::singleline(&mut key.name).desired_width(180.0));
@@ -989,8 +1036,48 @@ impl eframe::App for NexVaultApp {
                             if key.revoked { ui.colored_label(egui::Color32::GRAY, "Revoked"); }
                             else {
                                 if ui.button("Rename").clicked() { rename = Some((key.id.clone(), key.name.clone())); }
+                                if ui.button("Edit access").clicked() { edit_access = Some(key.clone()); }
                                 if ui.button("Revoke").clicked() { revoke = Some(key.id.clone()); }
                             }
+                        });
+                    }
+                    if let Some(key) = edit_access {
+                        self.editing_key_id = Some(key.id);
+                        self.edit_key_read = key.permissions.iter().any(|p| p == "files:read");
+                        self.edit_key_write = key.permissions.iter().any(|p| p == "files:write");
+                        self.edit_scope_all = key.scope_all;
+                        self.edit_file_ids = key.file_ids;
+                        self.edit_folder_ids = key.folder_ids;
+                    }
+                    if self.editing_key_id.is_some() {
+                        ui.separator();
+                        ui.heading("Edit API key access");
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut self.edit_key_read, "Read files");
+                            ui.checkbox(&mut self.edit_key_write, "Upload files");
+                        });
+                        ui.checkbox(&mut self.edit_scope_all, "Allow access to all files and folders");
+                        if !self.edit_scope_all {
+                            ui.label("Allowed files:");
+                            for file in &self.files {
+                                let mut selected = self.edit_file_ids.contains(&file.id);
+                                if ui.checkbox(&mut selected, &file.name).changed() {
+                                    if selected { self.edit_file_ids.push(file.id.clone()); }
+                                    else { self.edit_file_ids.retain(|id| id != &file.id); }
+                                }
+                            }
+                            ui.label("Allowed folders:");
+                            for folder in &self.folders {
+                                let mut selected = self.edit_folder_ids.contains(&folder.id);
+                                if ui.checkbox(&mut selected, format!("📁 {}", folder.name)).changed() {
+                                    if selected { self.edit_folder_ids.push(folder.id.clone()); }
+                                    else { self.edit_folder_ids.retain(|id| id != &folder.id); }
+                                }
+                            }
+                        }
+                        ui.horizontal(|ui| {
+                            if ui.button("Save access").clicked() { self.save_key_access(); }
+                            if ui.button("Cancel").clicked() { self.editing_key_id = None; }
                         });
                     }
                     if let Some((id, name)) = rename { self.rename_key(&id, &name); }
