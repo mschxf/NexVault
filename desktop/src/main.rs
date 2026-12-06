@@ -98,6 +98,9 @@ struct NexVaultApp {
     client: Client,
     email: String,
     password: String,
+    is_signup: bool,
+    terms_accepted: bool,
+    privacy_accepted: bool,
     token: Option<String>,
     page: Page,
     files: Vec<CloudFile>,
@@ -152,6 +155,9 @@ impl Default for NexVaultApp {
             client: Client::new(),
             email: String::new(),
             password: String::new(),
+            is_signup: false,
+            terms_accepted: false,
+            privacy_accepted: false,
             token: None,
             page: Page::Files,
             files: Vec::new(),
@@ -335,6 +341,37 @@ impl NexVaultApp {
         });
     }
 
+    fn sign_up(&mut self) {
+        if self.busy { return; }
+        if self.password.len() < 8 { self.status = "Use a password with at least 8 characters.".into(); return; }
+        if !self.terms_accepted || !self.privacy_accepted { self.status = "You must accept both agreements to create an account.".into(); return; }
+        self.busy = true;
+        self.status = "Signing in securely…".into();
+        let email = self.email.clone(); let password = self.password.clone();
+        let (tx, rx) = mpsc::channel(); self.login_rx = Some(rx);
+        thread::spawn(move || {
+            let result = (|| -> Result<LoginBundle, String> {
+                let client = Client::builder().timeout(Duration::from_secs(35)).build().map_err(|e|e.to_string())?;
+                let lr = client.post(format!("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={FIREBASE_API_KEY}"))
+                    .json(&serde_json::json!({"email":email,"password":password,"returnSecureToken":true})).send().map_err(|e|format!("Network error: {e}"))?;
+                if !lr.status().is_success() { let body=lr.text().unwrap_or_default(); let msg=serde_json::from_str::<serde_json::Value>(&body).ok().and_then(|v|v["error"]["message"].as_str().map(str::to_owned)).unwrap_or(body); return Err(format!("Sign-in failed: {msg}")); }
+                let login=lr.json::<LoginResponse>().map_err(|e|e.to_string())?;
+                let accepted=client.post(format!("{API_BASE}/api/v1/legal/accept")).bearer_auth(&login.id_token)
+                    .json(&serde_json::json!({"terms_version":"2026-12-06","privacy_version":"2026-12-06"}))
+                    .send().map_err(|e|format!("Could not save agreement acceptance: {e}"))?;
+                if !accepted.status().is_success() { return Err(format!("Account created, but agreement confirmation failed: {}", accepted.text().unwrap_or_default())); }
+                let get=|path:&str| client.get(format!("{API_BASE}{path}")).bearer_auth(&login.id_token).send().map_err(|e|e.to_string());
+                let fr=get("/api/v1/files")?; if !fr.status().is_success(){return Err(format!("File list failed: {}",fr.status()));}
+                let files=fr.json::<FilesResponse>().map_err(|e|e.to_string())?.files;
+                let kr=get("/api/v1/keys")?; let keys=if kr.status().is_success(){kr.json::<KeysResponse>().map(|v|v.keys).unwrap_or_default()}else{Vec::new()};
+                let dr=get("/api/v1/folders")?; let folders=if dr.status().is_success(){dr.json::<FoldersResponse>().map(|v|v.folders).unwrap_or_default()}else{Vec::new()};
+                let vr=get("/api/v1/vault/status")?; let vault_setup_mode=if vr.status().is_success(){!vr.json::<serde_json::Value>().ok().and_then(|v|v["configured"].as_bool()).unwrap_or(false)}else{true};
+                Ok(LoginBundle{token:login.id_token,files,keys,folders,vault_setup_mode})
+            })();
+            let _=tx.send(result);
+        });
+    }
+
     fn refresh_dashboard(&mut self) {
         if let Ok(r)=self.auth_request(reqwest::Method::GET,"/api/v1/dashboard").send(){if r.status().is_success(){if let Ok(v)=r.json(){self.dashboard=v;}}}
     }
@@ -347,8 +384,7 @@ impl NexVaultApp {
     fn refresh_activity(&mut self) {
         if let Ok(r)=self.auth_request(reqwest::Method::GET,"/api/v1/activity").send(){if r.status().is_success(){if let Ok(v)=r.json::<serde_json::Value>(){self.activity=v["activity"].as_array().cloned().unwrap_or_default();}}}
     }
-    fn is_starred(&self, kind:&str, id:&str)->bool {
-        self.stars.iter().any(|v|v["item_type"].as_str()==Some(kind)&&v["item_id"].as_str()==Some(id))
+    fn is_starred(&self, kind:&str, id:&str)->bool {        self.stars.iter().any(|v|v["item_type"].as_str()==Some(kind)&&v["item_id"].as_str()==Some(id))
     }
     fn toggle_star(&mut self, kind:&str, id:&str) {
         let (method,path)=if self.is_starred(kind,id){(reqwest::Method::DELETE,format!("/api/v1/stars/{kind}/{id}"))}else{(reqwest::Method::POST,"/api/v1/stars".into())};
@@ -693,19 +729,55 @@ impl eframe::App for NexVaultApp {
         if self.token.is_none() {
             egui::CentralPanel::default().show(ctx, |ui| {
                 ui.vertical_centered(|ui| {
-                    ui.add_space(90.0);
+                    ui.add_space(55.0);
                     ui.heading("NEXVAULT");
                     ui.label("YOUR FILES. YOUR CLOUD.");
-                    ui.add_space(28.0);
-                    ui.set_max_width(360.0);
+                    ui.add_space(24.0);
+                    ui.set_max_width(380.0);
+                    ui.heading(if self.is_signup { "Create your account" } else { "Welcome back" });
+                    ui.label(if self.is_signup { "Create an account to start using NexVault." } else { "Sign in to open your workspace." });
+                    ui.add_space(14.0);
                     ui.label("Email");
                     ui.text_edit_singleline(&mut self.email);
                     ui.add_space(8.0);
                     ui.label("Password");
                     ui.add(egui::TextEdit::singleline(&mut self.password).password(true));
-                    ui.add_space(16.0);
-                    if ui.add_enabled(!self.busy, egui::Button::new("Sign in").min_size([340.0, 38.0].into())).clicked() {
-                        self.sign_in();
+                    if self.is_signup {
+                        ui.label(egui::RichText::new("Use at least 8 characters.").size(10.0).color(egui::Color32::from_rgb(146,156,149)));
+                        ui.add_space(12.0);
+                        ui.group(|ui| {
+                            ui.label(egui::RichText::new("Before creating your account").strong());
+                            ui.horizontal_wrapped(|ui| {
+                                if ui.link("Terms of Service").clicked() {
+                                    ctx.open_url(egui::OpenUrl::new_tab("https://nexvault.bg5.net/terms.html"));
+                                }
+                                ui.label("and");
+                                if ui.link("Privacy Policy").clicked() {
+                                    ctx.open_url(egui::OpenUrl::new_tab("https://nexvault.bg5.net/privacy.html"));
+                                }
+                            });
+                            ui.checkbox(&mut self.terms_accepted, "I agree to the Terms of Service.");
+                            ui.checkbox(&mut self.privacy_accepted, "I have read and agree to the Privacy Policy.");
+                        });
+                        ui.add_space(10.0);
+                        if ui.add_enabled(!self.busy && self.terms_accepted && self.privacy_accepted, egui::Button::new("Create account").min_size([350.0, 38.0].into())).clicked() {
+                            self.sign_up();
+                        }
+                        if ui.add_enabled(!self.busy, egui::Button::new("Back to sign in")).clicked() {
+                            self.is_signup = false;
+                            self.terms_accepted = false;
+                            self.privacy_accepted = false;
+                        }
+                    } else {
+                        ui.add_space(16.0);
+                        if ui.add_enabled(!self.busy, egui::Button::new("Sign in").min_size([350.0, 38.0].into())).clicked() {
+                            self.sign_in();
+                        }
+                        if ui.add_enabled(!self.busy, egui::Button::new("Create an account").min_size([350.0, 34.0].into())).clicked() {
+                            self.is_signup = true;
+                            self.terms_accepted = false;
+                            self.privacy_accepted = false;
+                        }
                     }
                     ui.add_space(12.0);
                     ui.label(&self.status);
@@ -1047,8 +1119,7 @@ impl eframe::App for NexVaultApp {
                         self.edit_key_write = key.permissions.iter().any(|p| p == "files:write");
                         self.edit_scope_all = key.scope_all;
                         self.edit_file_ids = key.file_ids;
-                        self.edit_folder_ids = key.folder_ids;
-                    }
+                        self.edit_folder_ids = key.folder_ids;                    }
                     if self.editing_key_id.is_some() {
                         ui.separator();
                         ui.heading("Edit API key access");
