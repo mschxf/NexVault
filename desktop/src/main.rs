@@ -156,6 +156,7 @@ struct NexVaultApp {
     preview_text: String,
     preview_bytes: Option<Vec<u8>>,
     preview_image: Option<egui::TextureHandle>,
+    preview_is_vault: bool,
     upload_rx: Option<Receiver<UploadUpdate>>,
     upload_cancel: Option<Arc<AtomicBool>>,
     upload_jobs: Vec<UploadJob>,
@@ -217,6 +218,7 @@ impl Default for NexVaultApp {
             preview_text: String::new(),
             preview_bytes: None,
             preview_image: None,
+            preview_is_vault: false,
             upload_rx: None,
             upload_cancel: None,
             upload_jobs: Vec::new(),
@@ -336,6 +338,40 @@ impl NexVaultApp {
         })();
         self.status = result.unwrap_or_else(|e| e);
         self.refresh_vault();
+    }
+
+    fn open_vault_preview(&mut self, ctx: &egui::Context, file: &CloudFile) {
+        let response = self.vault_request(reqwest::Method::GET, &format!("/api/v1/files/{}/download?inline=true", file.id)).send();
+        match response {
+            Ok(r) if r.status().is_success() => match r.bytes() {
+                Ok(bytes) => {
+                    self.preview_image = None;
+                    self.preview_text.clear();
+                    if file.content_type.starts_with("image/") {
+                        match image::load_from_memory(&bytes) {
+                            Ok(img) => {
+                                let rgba = img.to_rgba8();
+                                let size = [rgba.width() as usize, rgba.height() as usize];
+                                let color = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                                self.preview_image = Some(ctx.load_texture("nexvault-vault-preview", color, egui::TextureOptions::LINEAR));
+                                self.preview_text = format!("{} · {} × {}", file.name, size[0], size[1]);
+                            }
+                            Err(e) => self.preview_text = format!("Could not preview image: {e}"),
+                        }
+                    } else if file.content_type.starts_with("text/") || file.content_type.contains("json") || file.content_type.contains("xml") {
+                        self.preview_text = String::from_utf8_lossy(&bytes).to_string();
+                    } else {
+                        self.preview_text = format!("{}\nPreview is not available for this file type yet. You can download it.", file.name);
+                    }
+                    self.preview_bytes = Some(bytes.to_vec());
+                    self.preview_file = Some(file.clone());
+                    self.preview_is_vault = true;
+                }
+                Err(e) => self.status = format!("Preview failed: {e}"),
+            },
+            Ok(r) => self.status = Self::api_error(r),
+            Err(e) => self.status = format!("Preview failed: {e}"),
+        }
     }
 
     fn download_vault_file(&mut self, file: &CloudFile) {
@@ -1210,23 +1246,53 @@ impl eframe::App for NexVaultApp {
                                 });
                             }
                         });
+                    } else if self.preview_is_vault {
+                        if let Some(file) = self.preview_file.clone() {
+                            ui.horizontal(|ui| {
+                                ui.heading(&file.name);
+                                if ui.button("Back to Vault").clicked() {
+                                    self.preview_file = None; self.preview_image = None; self.preview_bytes = None;
+                                    self.preview_is_vault = false;
+                                }
+                                if ui.button("Download").clicked() { self.download_vault_file(&file); }
+                            });
+                            ui.separator();
+                            if let Some(texture) = &self.preview_image {
+                                egui::ScrollArea::both().show(ui, |ui| {
+                                    ui.centered_and_justified(|ui| { ui.image((texture.id(), texture.size_vec2())); });
+                                });
+                            } else {
+                                ui.add(egui::TextEdit::multiline(&mut self.preview_text).desired_rows(24).desired_width(f32::INFINITY).interactive(false));
+                            }
+                        }
                     } else {
                         ui.horizontal(|ui| {
-                            ui.label("Only visible while unlocked. Automatically locks after 15 minutes.");
-                            if ui.button("＋ Add to vault").clicked() { self.upload_vault_file(); }
-                            if ui.button("Lock now").clicked() { self.vault_token = None; self.vault_files.clear(); self.status = "Personal Vault locked.".into(); }
+                            ui.label("Your private files");
+                            if ui.button("＋ Upload").clicked() { self.upload_vault_file(); }
+                            if ui.button("Lock").clicked() { self.vault_token = None; self.vault_files.clear(); self.status = "Vault locked.".into(); }
                         });
                         ui.separator();
                         let search = self.search.to_lowercase();
                         let files = self.vault_files.clone();
-                        egui::Grid::new("vault_grid").striped(true).show(ui, |ui| {
-                            ui.strong("Name"); ui.strong("Size"); ui.strong("Status"); ui.strong(""); ui.end_row();
-                            for file in files.into_iter().filter(|f| f.name.to_lowercase().contains(&search)) {
-                                ui.label(&file.name); ui.label(file.size_text()); ui.label(if file.uploaded { "Ready" } else { "Uploading" });
-                                if ui.button("Download").clicked() { self.download_vault_file(&file); }
-                                ui.end_row();
-                            }
-                        });
+                        if files.is_empty() {
+                            ui.add_space(24.0);
+                            ui.vertical_centered(|ui| { ui.heading("Your vault is empty"); ui.label("Click Upload to add your first file."); });
+                        }
+                        for file in files.into_iter().filter(|f| f.name.to_lowercase().contains(&search)) {
+                            egui::Frame::group(ui.style()).show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(if file.content_type.starts_with("image/") { "▧" } else { "▤" });
+                                    ui.vertical(|ui| {
+                                        ui.strong(&file.name);
+                                        ui.label(format!("{} · {}", file.size_text(), if file.uploaded { "Ready" } else { "Uploading" }));
+                                    });
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                        if ui.button("Download").clicked() { self.download_vault_file(&file); }
+                                        if ui.add_enabled(file.uploaded, egui::Button::new("Preview")).clicked() { self.open_vault_preview(ctx, &file); }
+                                    });
+                                });
+                            });
+                        }
                     }
                 }
                 Page::ApiKeys => {
