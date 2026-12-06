@@ -922,8 +922,8 @@ impl eframe::App for NexVaultApp {
                         ui.heading("Upload queue");
                         for job in &self.upload_jobs {
                             let fraction = if job.total == 0 { 1.0 } else { job.sent as f32 / job.total as f32 };
-                            ui.horizontal(|ui| { ui.label(&job.name); ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(&job.state); }); });
-                            ui.add(egui::ProgressBar::new(fraction).show_percentage());
+                            let percent = (fraction * 100.0).round() as u32;
+                            ui.horizontal(|ui| { ui.label(&job.name); ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(format!("{} · {}%", job.state, percent)); }); });
                         }
                         ui.separator();
                     }
@@ -972,7 +972,7 @@ impl eframe::App for NexVaultApp {
                     if self.upload_rx.is_some() && ui.button("Cancel upload queue").clicked(){if let Some(cancel)=&self.upload_cancel{cancel.store(true,Ordering::Relaxed);self.status="Canceling uploads…".into();}}
                     if self.upload_jobs.is_empty(){ui.label("No uploads in this session yet.");}
                     let mut retry_path:Option<PathBuf>=None;
-                    for job in &self.upload_jobs { let fraction=if job.total==0{0.0}else{job.sent as f32/job.total as f32};ui.group(|ui|{ui.horizontal(|ui|{ui.strong(&job.name);ui.label(&job.state);if job.state.starts_with("Failed:")&&ui.button("Retry").clicked(){retry_path=Some(job.path.clone());}});ui.add(egui::ProgressBar::new(fraction).show_percentage());}); }
+                    for job in &self.upload_jobs { let fraction=if job.total==0{0.0}else{job.sent as f32/job.total as f32};let percent=(fraction*100.0).round() as u32;ui.group(|ui|{ui.horizontal(|ui|{ui.strong(&job.name);ui.label(format!("{} · {}%",job.state,percent));if job.state.starts_with("Failed:")&&ui.button("Retry").clicked(){retry_path=Some(job.path.clone());}});}); }
                     if let Some(path)=retry_path{self.queue_upload_paths(vec![path]);}
                     if ui.button("Clear completed uploads").clicked(){self.upload_jobs.retain(|j|j.state!="Complete"&&!j.state.starts_with("Failed:"));}
                 }
