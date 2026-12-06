@@ -103,6 +103,28 @@ app.post('/api/v1/share/:token', handlePublicShare);
 
 app.use('/api/v1', requireAuth);
 
+const TERMS_VERSION = '2026-12-06';
+const PRIVACY_VERSION = '2026-12-06';
+
+app.post('/api/v1/legal/accept', async (req, res, next) => {
+  try {
+    if (req.user!.authType !== 'firebase') return jsonError(res, 403, 'A NexVault account is required');
+    if (req.body?.terms_version !== TERMS_VERSION || req.body?.privacy_version !== PRIVACY_VERSION) {
+      return jsonError(res, 400, 'Please review and accept the current Terms of Service and Privacy Policy');
+    }
+    await query(
+      `INSERT INTO user_legal_acceptances (user_id, terms_version, privacy_version, accepted_at)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (user_id) DO UPDATE SET
+         terms_version = EXCLUDED.terms_version,
+         privacy_version = EXCLUDED.privacy_version,
+         accepted_at = EXCLUDED.accepted_at`,
+      [req.user!.uid, TERMS_VERSION, PRIVACY_VERSION, Date.now()]
+    );
+    res.status(201).json({ success: true, terms_version: TERMS_VERSION, privacy_version: PRIVACY_VERSION });
+  } catch (error) { next(error); }
+});
+
 app.use('/api/v1', (req, res, next) => {
   res.on('finish', () => {
     const user = req.user;
