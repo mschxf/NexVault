@@ -77,6 +77,14 @@ fn default_key_name() -> String { "Unnamed key".to_owned() }
 struct LoginResponse {
     #[serde(rename = "idToken")]
     id_token: String,
+    #[serde(rename = "refreshToken")]
+    refresh_token: String,
+}
+
+#[derive(Deserialize)]
+struct RefreshResponse {
+    id_token: String,
+    refresh_token: String,
 }
 
 #[derive(Deserialize)]
@@ -85,7 +93,7 @@ struct FilesResponse { files: Vec<CloudFile> }
 struct CloudFolder { id: String, name: String, parent_id: Option<String> }
 #[derive(Deserialize)]
 struct FoldersResponse { folders: Vec<CloudFolder> }
-struct LoginBundle { token: String, files: Vec<CloudFile>, keys: Vec<ApiKey>, folders: Vec<CloudFolder>, vault_setup_mode: bool }
+struct LoginBundle { token: String, refresh_token: String, files: Vec<CloudFile>, keys: Vec<ApiKey>, folders: Vec<CloudFolder>, vault_setup_mode: bool }
 #[derive(Clone)]
 struct UploadJob { name: String, path: PathBuf, sent: u64, total: u64, state: String }
 enum UploadUpdate { Started { name:String, path:PathBuf, total:u64 }, Progress { name:String, sent:u64, total:u64 }, Finished { name:String, result:Result<(),String> }, QueueFinished }
@@ -102,6 +110,7 @@ struct NexVaultApp {
     terms_accepted: bool,
     privacy_accepted: bool,
     token: Option<String>,
+    restore_attempted: bool,
     page: Page,
     files: Vec<CloudFile>,
     keys: Vec<ApiKey>,
@@ -160,6 +169,7 @@ impl Default for NexVaultApp {
             terms_accepted: false,
             privacy_accepted: false,
             token: None,
+            restore_attempted: false,
             page: Page::Files,
             files: Vec::new(),
             keys: Vec::new(),
@@ -318,6 +328,41 @@ impl NexVaultApp {
         }
     }
 
+    fn restore_session(&mut self) {
+        let saved = keyring::Entry::new("NexVault", "firebase_refresh_token")
+            .ok().and_then(|entry| entry.get_password().ok());
+        let Some(saved_refresh) = saved else { return; };
+        self.busy = true;
+        self.status = "Restoring your saved session…".into();
+        let (tx, rx) = mpsc::channel();
+        self.login_rx = Some(rx);
+        thread::spawn(move || {
+            let result = (|| -> Result<LoginBundle, String> {
+                let client = Client::builder().timeout(Duration::from_secs(35)).build().map_err(|e| e.to_string())?;
+                let response = client.post(format!("https://securetoken.googleapis.com/v1/token?key={FIREBASE_API_KEY}"))
+                    .form(&[("grant_type", "refresh_token"), ("refresh_token", saved_refresh.as_str())])
+                    .send().map_err(|e| format!("Session refresh failed: {e}"))?;
+                if !response.status().is_success() {
+                    let body = response.text().unwrap_or_default();
+                    return Err(format!("Saved session expired. Please sign in again. {body}"));
+                }
+                let refreshed = response.json::<RefreshResponse>().map_err(|e| e.to_string())?;
+                let get = |path: &str| client.get(format!("{API_BASE}{path}")).bearer_auth(&refreshed.id_token).send().map_err(|e| e.to_string());
+                let fr = get("/api/v1/files")?;
+                if !fr.status().is_success() { return Err(format!("File list failed: {}", fr.status())); }
+                let files = fr.json::<FilesResponse>().map_err(|e| e.to_string())?.files;
+                let kr = get("/api/v1/keys")?;
+                let keys = if kr.status().is_success() { kr.json::<KeysResponse>().map(|v| v.keys).unwrap_or_default() } else { Vec::new() };
+                let dr = get("/api/v1/folders")?;
+                let folders = if dr.status().is_success() { dr.json::<FoldersResponse>().map(|v| v.folders).unwrap_or_default() } else { Vec::new() };
+                let vr = get("/api/v1/vault/status")?;
+                let vault_setup_mode = if vr.status().is_success() { !vr.json::<serde_json::Value>().ok().and_then(|v| v["configured"].as_bool()).unwrap_or(false) } else { true };
+                Ok(LoginBundle { token: refreshed.id_token, refresh_token: refreshed.refresh_token, files, keys, folders, vault_setup_mode })
+            })();
+            let _ = tx.send(result);
+        });
+    }
+
     fn sign_in(&mut self) {
         if self.busy { return; }
         self.busy = true;
@@ -337,7 +382,7 @@ impl NexVaultApp {
                 let kr=get("/api/v1/keys")?; let keys=if kr.status().is_success(){kr.json::<KeysResponse>().map(|v|v.keys).unwrap_or_default()}else{Vec::new()};
                 let dr=get("/api/v1/folders")?; let folders=if dr.status().is_success(){dr.json::<FoldersResponse>().map(|v|v.folders).unwrap_or_default()}else{Vec::new()};
                 let vr=get("/api/v1/vault/status")?; let vault_setup_mode=if vr.status().is_success(){!vr.json::<serde_json::Value>().ok().and_then(|v|v["configured"].as_bool()).unwrap_or(false)}else{true};
-                Ok(LoginBundle{token:login.id_token,files,keys,folders,vault_setup_mode})
+                Ok(LoginBundle{token:login.id_token,refresh_token:login.refresh_token,files,keys,folders,vault_setup_mode})
             })();
             let _=tx.send(result);
         });
@@ -728,6 +773,11 @@ impl eframe::App for NexVaultApp {
         let polled=self.login_rx.as_ref().map(|rx|rx.try_recv());
         match polled { Some(Ok(result))=>{self.login_rx=None;self.busy=false;match result{Ok(b)=>{self.token=Some(b.token);self.files=b.files;self.keys=b.keys;self.folders=b.folders;self.vault_setup_mode=b.vault_setup_mode;self.password.clear();self.refresh_stars();self.status=format!("Signed in. {} files loaded.",self.files.len());},Err(e)=>self.status=e}},Some(Err(TryRecvError::Disconnected))=>{self.login_rx=None;self.busy=false;self.status="Sign-in task stopped unexpectedly.".into();},Some(Err(TryRecvError::Empty))|None=>{if self.busy{ctx.request_repaint_after(Duration::from_millis(100));}}}
 
+        if !self.restore_attempted {
+            self.restore_attempted = true;
+            self.restore_session();
+        }
+
         if self.token.is_none() {
             egui::CentralPanel::default().show(ctx, |ui| {
                 ui.vertical_centered(|ui| {
@@ -814,6 +864,7 @@ impl eframe::App for NexVaultApp {
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
                 if ui.button("Sign out").clicked() {
                     self.token = None; self.files.clear(); self.keys.clear(); self.password.clear(); self.vault_token = None; self.vault_files.clear();
+                    if let Ok(entry)=keyring::Entry::new("NexVault","firebase_refresh_token"){let _=entry.delete_credential();}
                     self.status = "Signed out.".into();
                 }
                 ui.label("Connected to NexVault");
@@ -1165,7 +1216,7 @@ impl eframe::App for NexVaultApp {
                     ui.monospace(API_BASE);
                     ui.separator();
                     ui.label("Account sign-in uses Firebase Authentication.");
-                    ui.label("Your Firebase session is kept in memory for this app session.");
+                    ui.label("Remember me is enabled. Your refresh token is stored in Windows Credential Manager.");
                     ui.label("Virtual drive mounting will be added in a later build.");
                 }
             }
