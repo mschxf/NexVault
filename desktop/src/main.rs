@@ -39,11 +39,16 @@ impl CloudFile {
     }
 
     fn timestamp_text(&self) -> String {
-        match self.created_at.as_ref() {
-            Some(serde_json::Value::String(value)) if !value.is_empty() => value.clone(),
-            Some(serde_json::Value::Number(value)) => format!("Uploaded: {}", value),
-            _ => "Upload date unavailable".to_owned(),
+        if let Some(value) = self.created_at.as_ref() {
+            if let Some(raw) = value.as_i64().or_else(|| value.as_str().and_then(|s| s.parse::<i64>().ok())) {
+                let millis = if raw.abs() < 100_000_000_000 { raw.saturating_mul(1000) } else { raw };
+                if let Some(date) = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(millis) {
+                    return date.format("%b %d, %Y · %H:%M UTC").to_string();
+                }
+            }
+            if let Some(value) = value.as_str() { return value.to_owned(); }
         }
+        "Upload date unavailable".to_owned()
     }
 }
 
@@ -625,7 +630,7 @@ impl eframe::App for NexVaultApp {
         for message in upload_messages { match message { UploadUpdate::Started{name,path,total}=>{self.upload_jobs.push(UploadJob{name,path,sent:0,total,state:"Starting".into()});}, UploadUpdate::Progress{name,sent,total}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.sent=sent;j.total=total;j.state="Uploading".into();}}, UploadUpdate::Finished{name,result}=>{if let Some(j)=self.upload_jobs.iter_mut().find(|j|j.name==name){j.state=match result{Ok(())=>"Complete".into(),Err(e)=>format!("Failed: {e}")};if j.state=="Complete"{j.sent=j.total;}}}, UploadUpdate::QueueFinished=>queue_finished=true} }
         if queue_finished {self.upload_rx=None;self.busy=false;self.refresh_files();self.status="Upload queue finished.".into();}
         let polled=self.login_rx.as_ref().map(|rx|rx.try_recv());
-        match polled { Some(Ok(result))=>{self.login_rx=None;self.busy=false;match result{Ok(b)=>{self.token=Some(b.token);self.files=b.files;self.keys=b.keys;self.folders=b.folders;self.vault_setup_mode=b.vault_setup_mode;self.password.clear();self.status=format!("Signed in. {} files loaded.",self.files.len());},Err(e)=>self.status=e}},Some(Err(TryRecvError::Disconnected))=>{self.login_rx=None;self.busy=false;self.status="Sign-in task stopped unexpectedly.".into();},Some(Err(TryRecvError::Empty))|None=>{if self.busy{ctx.request_repaint_after(Duration::from_millis(100));}}}
+        match polled { Some(Ok(result))=>{self.login_rx=None;self.busy=false;match result{Ok(b)=>{self.token=Some(b.token);self.files=b.files;self.keys=b.keys;self.folders=b.folders;self.vault_setup_mode=b.vault_setup_mode;self.password.clear();self.refresh_stars();self.status=format!("Signed in. {} files loaded.",self.files.len());},Err(e)=>self.status=e}},Some(Err(TryRecvError::Disconnected))=>{self.login_rx=None;self.busy=false;self.status="Sign-in task stopped unexpectedly.".into();},Some(Err(TryRecvError::Empty))|None=>{if self.busy{ctx.request_repaint_after(Duration::from_millis(100));}}}
 
         if self.token.is_none() {
             egui::CentralPanel::default().show(ctx, |ui| {
