@@ -762,23 +762,23 @@ fn apply_nexvault_theme(ctx: &egui::Context) {
     visuals.warn_fg_color = egui::Color32::from_rgb(237, 196, 126);
     visuals.error_fg_color = egui::Color32::from_rgb(255, 154, 142);
     visuals.selection.bg_fill = egui::Color32::from_rgb(24, 67, 125);
-    visuals.selection.stroke = egui::Stroke::new(1.0, acid);
+    visuals.selection.stroke = egui::Stroke::new(1.0_f32, acid);
 
     visuals.widgets.noninteractive.bg_fill = panel;
-    visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, line);
-    visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, text);
+    visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, line);
+    visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0_f32, text);
     visuals.widgets.inactive.bg_fill = raised;
-    visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, line);
-    visuals.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, text);
+    visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, line);
+    visuals.widgets.inactive.fg_stroke = egui::Stroke::new(1.0_f32, text);
     visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(28, 74, 132);
-    visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, acid);
-    visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.0, text);
+    visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0_f32, acid);
+    visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.0_f32, text);
     visuals.widgets.active.bg_fill = acid;
-    visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0, acid);
-    visuals.widgets.active.fg_stroke = egui::Stroke::new(1.0, bg);
+    visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0_f32, acid);
+    visuals.widgets.active.fg_stroke = egui::Stroke::new(1.0_f32, bg);
     visuals.widgets.open.bg_fill = raised;
-    visuals.widgets.open.bg_stroke = egui::Stroke::new(1.0, acid);
-    visuals.widgets.open.fg_stroke = egui::Stroke::new(1.0, text);
+    visuals.widgets.open.bg_stroke = egui::Stroke::new(1.0_f32, acid);
+    visuals.widgets.open.fg_stroke = egui::Stroke::new(1.0_f32, text);
 
     let mut style = (*ctx.style()).clone();
     style.visuals = visuals;
@@ -1069,7 +1069,7 @@ impl eframe::App for NexVaultApp {
                                     let starred = self.is_starred("file", &file.id);
                                     egui::Frame::group(ui.style())
                                         .fill(egui::Color32::from_rgb(12, 19, 31))
-                                        .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(255,255,255,22)))
+                                        .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgba_unmultiplied(255,255,255,22)))
                                         .inner_margin(egui::Margin::same(13))
                                         .show(ui, |ui| {
                                             ui.set_min_width(300.0);
