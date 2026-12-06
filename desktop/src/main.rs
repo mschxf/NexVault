@@ -128,6 +128,7 @@ struct NexVaultApp {
     vault_files: Vec<CloudFile>,
     vault_setup_mode: bool,
     erase_vault_confirm: bool,
+    delete_selected_confirm: bool,
     login_rx: Option<Receiver<Result<LoginBundle, String>>>,
     folders: Vec<CloudFolder>,
     selected_folder: Option<String>,
@@ -188,6 +189,7 @@ impl Default for NexVaultApp {
             vault_files: Vec::new(),
             vault_setup_mode: true,
             erase_vault_confirm: false,
+            delete_selected_confirm: false,
             login_rx: None,
             folders: Vec::new(),
             selected_folder: None,
@@ -501,6 +503,25 @@ impl NexVaultApp {
     fn refresh_folders(&mut self) {
         if let Ok(r)=self.auth_request(reqwest::Method::GET,"/api/v1/folders").send(){if r.status().is_success(){if let Ok(v)=r.json::<FoldersResponse>(){self.folders=v.folders;}}}
     }
+    fn delete_selected_files(&mut self) {
+        let ids = self.selected_file_ids.clone();
+        if ids.is_empty() { return; }
+        for id in &ids {
+            let response = self.auth_request(reqwest::Method::DELETE, &format!("/api/v1/files/{id}"))
+                .json(&serde_json::json!({"confirm": "DELETE FILE"}))
+                .send();
+            match response {
+                Ok(r) if r.status().is_success() => {},
+                Ok(r) => { self.status = Self::api_error(r); return; },
+                Err(e) => { self.status = format!("Delete failed: {e}"); return; }
+            }
+        }
+        self.selected_file_ids.clear();
+        self.delete_selected_confirm = false;
+        self.refresh_files();
+        self.status = format!("{} file(s) permanently deleted.", ids.len());
+    }
+
     fn move_file_to_selected_folder(&mut self, file_id: &str) {
         let response = self.auth_request(reqwest::Method::PATCH, &format!("/api/v1/files/{file_id}/folder"))
             .json(&serde_json::json!({"folder_id": self.selected_folder}))
@@ -1062,13 +1083,39 @@ impl eframe::App for NexVaultApp {
                     ui.add_space(12.0);
                     ui.horizontal(|ui| {
                         ui.label(egui::RichText::new("NAME").size(9.0).color(egui::Color32::from_rgb(120, 135, 125)));
-                        ui.add_space(220.0);
+                        ui.add_space(260.0);
                         ui.label(egui::RichText::new("SIZE").size(9.0).color(egui::Color32::from_rgb(120, 135, 125)));
-                        ui.add_space(45.0);
+                        ui.add_space(55.0);
                         ui.label(egui::RichText::new("VISIBILITY").size(9.0).color(egui::Color32::from_rgb(120, 135, 125)));
-                        ui.add_space(35.0);
+                        ui.add_space(65.0);
                         ui.label(egui::RichText::new("LAST UPLOADED").size(9.0).color(egui::Color32::from_rgb(120, 135, 125)));
                     });
+                    if !self.selected_file_ids.is_empty() {
+                        ui.separator();
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(format!("{} selected", self.selected_file_ids.len()));
+                            let selected = self.selected_file_ids.clone();
+                            if selected.len() == 1 {
+                                if let Some(file) = self.files.iter().find(|f| f.id == selected[0]).cloned() {
+                                    if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Preview")).clicked() { self.open_preview(ctx, &file); }
+                                    if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Edit")).clicked() { self.open_editor(&file); }
+                                    if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Download")).clicked() { self.download_file(&file); }
+                                }
+                            }
+                            if ui.add_enabled(!self.busy, egui::Button::new("Move to current folder")).clicked() {
+                                for id in &selected { self.move_file_to_selected_folder(id); }
+                                self.selected_file_ids.clear();
+                            }
+                            if !self.delete_selected_confirm {
+                                if ui.add_enabled(!self.busy, egui::Button::new("Delete")).clicked() { self.delete_selected_confirm = true; }
+                            } else {
+                                ui.colored_label(egui::Color32::from_rgb(255, 120, 110), "Permanently delete selected files?");
+                                if ui.add_enabled(!self.busy, egui::Button::new("Confirm delete")).clicked() { self.delete_selected_files(); }
+                                if ui.button("Cancel").clicked() { self.delete_selected_confirm = false; }
+                            }
+                            if ui.button("Clear selection").clicked() { self.selected_file_ids.clear(); self.delete_selected_confirm = false; }
+                        });
+                    }
                     ui.separator();
                     let search = self.search.to_lowercase();
                     let files = self.files.clone();
@@ -1084,44 +1131,36 @@ impl eframe::App for NexVaultApp {
                         });
                     } else {
                         egui::ScrollArea::vertical().show(ui, |ui| {
-                            egui::Grid::new("files_cards").num_columns(2).spacing([14.0, 12.0]).show(ui, |ui| {
-                                for (index, file) in visible_files.iter().enumerate() {
-                                    let starred = self.is_starred("file", &file.id);
-                                    egui::Frame::group(ui.style())
-                                        .fill(egui::Color32::from_rgb(12, 19, 31))
-                                        .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgba_unmultiplied(255,255,255,22)))
-                                        .inner_margin(egui::Margin::same(13))
-                                        .show(ui, |ui| {
-                                            ui.set_min_width(300.0);
-                                            ui.horizontal(|ui| {
-                                                let mut selected = self.selected_file_ids.contains(&file.id);
-                                                if ui.checkbox(&mut selected, "").changed() {
-                                                    if selected { self.selected_file_ids.push(file.id.clone()); }
-                                                    else { self.selected_file_ids.retain(|id| id != &file.id); }
-                                                }
-                                                ui.label(egui::RichText::new("▤").size(22.0).color(egui::Color32::from_rgb(55,145,255)));
-                                                ui.vertical(|ui| {
-                                                    ui.label(egui::RichText::new(&file.name).strong().size(13.0));
-                                                    ui.label(egui::RichText::new(format!("{}  ·  {}", file.size_text(), if file.is_public {"Public"} else {"Private"})).size(10.0).color(egui::Color32::from_rgb(146,156,149)));
-                                                });
-                                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                                    if ui.button(if starred {"★"} else {"☆"}).clicked() { self.toggle_star("file", &file.id); }
-                                                });
+                            for file in &visible_files {
+                                let starred = self.is_starred("file", &file.id);
+                                let mut selected = self.selected_file_ids.contains(&file.id);
+                                egui::Frame::group(ui.style())
+                                    .fill(if selected { egui::Color32::from_rgb(20, 38, 62) } else { egui::Color32::from_rgb(12, 19, 31) })
+                                    .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgba_unmultiplied(255,255,255,22)))
+                                    .inner_margin(egui::Margin::same(10))
+                                    .show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            if ui.checkbox(&mut selected, "").changed() {
+                                                if selected { self.selected_file_ids.push(file.id.clone()); }
+                                                else { self.selected_file_ids.retain(|id| id != &file.id); }
+                                                self.delete_selected_confirm = false;
+                                            }
+                                            ui.label(egui::RichText::new("▤").size(22.0).color(egui::Color32::from_rgb(55,145,255)));
+                                            ui.vertical(|ui| {
+                                                ui.label(egui::RichText::new(&file.name).strong().size(13.0));
+                                                ui.label(egui::RichText::new(format!("{}  ·  {}", file.size_text(), if file.is_public {"Public"} else {"Private"})).size(10.0).color(egui::Color32::from_rgb(146,156,149)));
                                             });
-                                            ui.add_space(8.0);
-                                            ui.label(egui::RichText::new(format!("Uploaded  {}", file.timestamp_text())).size(9.0).color(egui::Color32::from_rgb(115,135,165)));
-                                            ui.add_space(7.0);
-                                            ui.horizontal_wrapped(|ui| {
-                                                if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Preview")).clicked(){self.open_preview(ctx, file);}
-                                                if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Edit")).clicked(){self.open_editor(file);}
-                                                if ui.button("Share").clicked(){self.create_share(file);self.page=Page::Shares;}
-                                                if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Download")).clicked(){self.download_file(file);}
-                                                if ui.add_enabled(!self.busy, egui::Button::new("Move")).clicked(){self.move_file_to_selected_folder(&file.id);}
+                                            ui.add_space(18.0);
+                                            ui.label(file.timestamp_text());
+                                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                                if ui.button(if starred {"★"} else {"☆"}).clicked() { self.toggle_star("file", &file.id); }
+                                                if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Download")).clicked() { self.download_file(file); }
+                                                if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Preview")).clicked() { self.open_preview(ctx, file); }
                                             });
                                         });
-                                    if index % 2 == 1 { ui.end_row(); }
-                                }
-                            });
+                                    });
+                                ui.add_space(4.0);
+                            }
                         });
                     }
                     }
