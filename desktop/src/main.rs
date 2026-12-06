@@ -1147,6 +1147,23 @@ impl eframe::App for NexVaultApp {
                                 ui.label(egui::RichText::new("One Personal Vault is available for each account.").size(10.0).color(egui::Color32::from_rgb(150,165,190)));
                             }
                         });});
+                        ui.add_space(18.0);
+                        ui.collapsing("Forgot your vault password? — Erase Personal Vault", |ui| {
+                            ui.label("This permanently deletes every file in your Personal Vault from Backblaze B2, removes its file records, and resets the vault password. Your other NexVault files are not affected.");
+                            if !self.erase_vault_confirm {
+                                if ui.button("Erase Personal Vault…").clicked() {
+                                    self.erase_vault_confirm = true;
+                                }
+                            } else {
+                                ui.colored_label(egui::Color32::from_rgb(255, 120, 110), "This cannot be undone.");
+                                ui.horizontal(|ui| {
+                                    if ui.button("Cancel").clicked() { self.erase_vault_confirm = false; }
+                                    if ui.button("Permanently erase vault").clicked() {
+                                        self.erase_personal_vault();
+                                    }
+                                });
+                            }
+                        });
                     } else {
                         ui.horizontal(|ui| {
                             ui.label("Only visible while unlocked. Automatically locks after 15 minutes.");
