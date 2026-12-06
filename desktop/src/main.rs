@@ -634,7 +634,7 @@ impl eframe::App for NexVaultApp {
                     ui.heading("Storage overview");
                     let summary=&self.dashboard["summary"];
                     ui.horizontal_wrapped(|ui|{ui.group(|ui|{ui.label("Files stored");ui.heading(summary["file_count"].as_str().unwrap_or("0"));});ui.group(|ui|{ui.label("Storage used");ui.heading(format!("{} bytes",summary["total_bytes"].as_str().unwrap_or("0")));});ui.group(|ui|{ui.label("Public files");ui.heading(summary["public_count"].as_str().unwrap_or("0"));});ui.group(|ui|{ui.label("Private files");ui.heading(summary["private_count"].as_str().unwrap_or("0"));});});
-                    ui.separator();ui.heading("Largest files");for file in self.dashboard["largest"].as_array().cloned().unwrap_or_default(){ui.label(format!("{} — {} bytes",file["name"].as_str().unwrap_or("File"),file["size"]))}
+                    ui.separator();ui.heading("Largest files");for file in self.dashboard["largest"].as_array().cloned().unwrap_or_default(){ui.label(format!("{} — {} bytes",file["name"].as_str().unwrap_or("File"),file["size"]));}
                     ui.separator();ui.heading("Recent uploads");for file in self.dashboard["recent"].as_array().cloned().unwrap_or_default(){ui.label(format!("{} — {}",file["name"].as_str().unwrap_or("File"),file["created_at"].as_str().unwrap_or("")));}
                 }
                 Page::Uploads => {
@@ -685,7 +685,7 @@ impl eframe::App for NexVaultApp {
                                     ui.label(file.size_text());
                                     ui.label(if file.is_public { "Public" } else { "Private" });
                                     ui.label(if file.uploaded { "Ready" } else { "Uploading" });
-                                    if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Preview")).clicked(){self.open_preview(&file);}
+                                    if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Preview")).clicked(){self.open_preview(ctx, &file);}
                                     if ui.button(if self.is_starred("file",&file.id){"★"}else{"☆"}).clicked(){self.toggle_star("file",&file.id);}
                                     if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new("Open / Edit")).clicked(){self.open_editor(&file);}
                                     if ui.button("Share").clicked(){self.create_share(&file);self.page=Page::Shares;}
