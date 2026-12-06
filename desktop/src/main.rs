@@ -1145,9 +1145,16 @@ impl eframe::App for NexVaultApp {
                                                 else { self.selected_file_ids.retain(|id| id != &file.id); }
                                                 self.delete_selected_confirm = false;
                                             }
-                                            ui.label(egui::RichText::new("▤").size(22.0).color(egui::Color32::from_rgb(55,145,255)));
+                                            let is_image = file.content_type.starts_with("image/");
+                                            let icon = if is_image { "▧" } else { "▤" };
+                                            let icon_color = if is_image { egui::Color32::from_rgb(90,175,255) } else { egui::Color32::from_rgb(55,145,255) };
+                                            if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new(egui::RichText::new(icon).size(25.0).color(icon_color)).frame(false)).clicked() {
+                                                self.open_preview(ctx, file);
+                                            }
                                             ui.vertical(|ui| {
-                                                ui.label(egui::RichText::new(&file.name).strong().size(13.0));
+                                                if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new(egui::RichText::new(&file.name).strong().size(13.0)).frame(false)).clicked() {
+                                                    self.open_preview(ctx, file);
+                                                }
                                                 ui.label(egui::RichText::new(format!("{}  ·  {}", file.size_text(), if file.is_public {"Public"} else {"Private"})).size(10.0).color(egui::Color32::from_rgb(146,156,149)));
                                             });
                                             ui.add_space(18.0);
