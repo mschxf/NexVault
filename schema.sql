@@ -92,3 +92,11 @@ CREATE TABLE IF NOT EXISTS starred_items (
     PRIMARY KEY(user_id,item_type,item_id)
 );
 CREATE INDEX IF NOT EXISTS starred_items_user_created_idx ON starred_items(user_id,created_at DESC);
+
+
+CREATE TABLE IF NOT EXISTS user_legal_acceptances (
+    user_id TEXT PRIMARY KEY,
+    terms_version TEXT NOT NULL,
+    privacy_version TEXT NOT NULL,
+    accepted_at BIGINT NOT NULL
+);
