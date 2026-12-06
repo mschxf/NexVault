@@ -414,16 +414,50 @@ app.patch('/api/v1/keys/:id', async (req, res, next) => {
     }
 
     const name = req.body?.name;
-    if (typeof name !== 'string' || !name.trim() || name.trim().length > 64) {
+    if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.trim().length > 64)) {
       return jsonError(res, 400, 'Key name must be between 1 and 64 characters');
+    }
+
+    let permissions: string[] | undefined;
+    if (req.body?.permissions !== undefined) {
+      if (!Array.isArray(req.body.permissions)) return jsonError(res, 400, 'Permissions must be an array');
+      permissions = [...new Set(req.body.permissions.filter((p: unknown) => p === 'files:read' || p === 'files:write'))];
+      if (permissions.length === 0) return jsonError(res, 400, 'Select at least one permission');
+    }
+    const scopeAll = typeof req.body?.scope_all === 'boolean' ? req.body.scope_all : undefined;
+    const fileIds = req.body?.file_ids === undefined ? undefined : (Array.isArray(req.body.file_ids) ? req.body.file_ids.filter((v: unknown) => typeof v === 'string').slice(0, 500) : null);
+    const folderIds = req.body?.folder_ids === undefined ? undefined : (Array.isArray(req.body.folder_ids) ? req.body.folder_ids.filter((v: unknown) => typeof v === 'string').slice(0, 500) : null);
+    if (fileIds === null || folderIds === null) return jsonError(res, 400, 'File and folder access lists must be arrays');
+    const finalScopeAll = scopeAll ?? true;
+    if (scopeAll !== undefined || fileIds !== undefined || folderIds !== undefined) {
+      const current = await query('SELECT scope_all, file_ids, folder_ids FROM api_keys WHERE id = $1 AND user_id = $2', [req.params.id, req.user!.uid]);
+      if (!current.rows.length) return jsonError(res, 404, 'API key not found');
+      const finalFiles = fileIds ?? current.rows[0].file_ids ?? [];
+      const finalFolders = folderIds ?? current.rows[0].folder_ids ?? [];
+      const effectiveScopeAll = scopeAll ?? Boolean(current.rows[0].scope_all);
+      if (!effectiveScopeAll && finalFiles.length === 0 && finalFolders.length === 0) return jsonError(res, 400, 'Select at least one file or folder, or enable access to all files');
+      if (fileIds !== undefined && fileIds.length) {
+        const owned = await query('SELECT id FROM files WHERE user_id = $1 AND is_vault = FALSE AND id = ANY($2::text[])', [req.user!.uid, fileIds]);
+        if (owned.rowCount !== fileIds.length) return jsonError(res, 400, 'One or more selected files are invalid');
+      }
+      if (folderIds !== undefined && folderIds.length) {
+        const owned = await query('SELECT id FROM folders WHERE user_id = $1 AND id = ANY($2::text[])', [req.user!.uid, folderIds]);
+        if (owned.rowCount !== folderIds.length) return jsonError(res, 400, 'One or more selected folders are invalid');
+      }
     }
 
     const result = await query(
       `UPDATE api_keys
-       SET name = $1
-       WHERE id = $2 AND user_id = $3
-       RETURNING id, name`,
-      [name.trim(), req.params.id, req.user!.uid]
+       SET name = COALESCE($1, name),
+           permissions = COALESCE($2::jsonb, permissions),
+           scope_all = COALESCE($3, scope_all),
+           file_ids = COALESCE($4::jsonb, file_ids),
+           folder_ids = COALESCE($5::jsonb, folder_ids)
+       WHERE id = $6 AND user_id = $7
+       RETURNING id, name, permissions, scope_all, file_ids, folder_ids`,
+      [name === undefined ? null : name.trim(), permissions === undefined ? null : JSON.stringify(permissions),
+       scopeAll === undefined ? null : scopeAll, fileIds === undefined ? null : JSON.stringify(fileIds),
+       folderIds === undefined ? null : JSON.stringify(folderIds), req.params.id, req.user!.uid]
     );
 
     if (result.rows.length === 0) {
