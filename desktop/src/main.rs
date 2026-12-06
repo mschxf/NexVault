@@ -702,12 +702,54 @@ impl eframe::App for NexVaultApp {
         egui::CentralPanel::default().show(ctx, |ui| {
             match self.page {
                 Page::Dashboard => {
-                    if !self.upload_jobs.is_empty(){ui.heading("Upload manager");for job in &self.upload_jobs{let fraction=if job.total==0{1.0}else{job.sent as f32/job.total as f32};ui.label(format!("{} — {}",job.name,job.state));ui.add(egui::ProgressBar::new(fraction).show_percentage());}ui.separator();}
+                    if !self.upload_jobs.is_empty() {
+                        ui.heading("Upload queue");
+                        for job in &self.upload_jobs {
+                            let fraction = if job.total == 0 { 1.0 } else { job.sent as f32 / job.total as f32 };
+                            ui.horizontal(|ui| { ui.label(&job.name); ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(&job.state); }); });
+                            ui.add(egui::ProgressBar::new(fraction).show_percentage());
+                        }
+                        ui.separator();
+                    }
                     ui.heading("Storage overview");
-                    let summary=&self.dashboard["summary"];
-                    ui.horizontal_wrapped(|ui|{ui.group(|ui|{ui.label("Files stored");ui.heading(summary["file_count"].as_str().unwrap_or("0"));});ui.group(|ui|{ui.label("Storage used");ui.heading(format!("{} bytes",summary["total_bytes"].as_str().unwrap_or("0")));});ui.group(|ui|{ui.label("Public files");ui.heading(summary["public_count"].as_str().unwrap_or("0"));});ui.group(|ui|{ui.label("Private files");ui.heading(summary["private_count"].as_str().unwrap_or("0"));});});
-                    ui.separator();ui.heading("Largest files");for file in self.dashboard["largest"].as_array().cloned().unwrap_or_default(){ui.label(format!("{} — {} bytes",file["name"].as_str().unwrap_or("File"),file["size"]));}
-                    ui.separator();ui.heading("Recent uploads");for file in self.dashboard["recent"].as_array().cloned().unwrap_or_default(){ui.label(format!("{} — {}",file["name"].as_str().unwrap_or("File"),file["created_at"].as_str().unwrap_or("")));}
+                    let summary = &self.dashboard["summary"];
+                    let file_count = summary["file_count"].as_str().unwrap_or("0");
+                    let total_bytes = summary["total_bytes"].as_str().and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
+                    let storage_text = if total_bytes >= 1_073_741_824 { format!("{:.2} GB", total_bytes as f64 / 1_073_741_824.0) }
+                        else if total_bytes >= 1_048_576 { format!("{:.1} MB", total_bytes as f64 / 1_048_576.0) }
+                        else if total_bytes >= 1024 { format!("{:.1} KB", total_bytes as f64 / 1024.0) }
+                        else { format!("{total_bytes} B") };
+                    ui.horizontal_wrapped(|ui| {
+                        ui.group(|ui| { ui.label("Files stored"); ui.heading(file_count); });
+                        ui.group(|ui| { ui.label("Folders"); ui.heading(self.folders.len().to_string()); });
+                        ui.group(|ui| { ui.label("Storage used"); ui.heading(storage_text); });
+                        ui.group(|ui| { ui.label("Public files"); ui.heading(summary["public_count"].as_str().unwrap_or("0")); });
+                        ui.group(|ui| { ui.label("Private files"); ui.heading(summary["private_count"].as_str().unwrap_or("0")); });
+                    });
+                    let mut type_counts = std::collections::BTreeMap::<String, usize>::new();
+                    for file in &self.files {
+                        let kind = file.name.rsplit('.').next().filter(|ext| file.name.contains('.') && !ext.is_empty())
+                            .map(|ext| format!(".{}", ext.to_lowercase())).unwrap_or_else(|| "No extension".to_owned());
+                        *type_counts.entry(kind).or_insert(0) += 1;
+                    }
+                    ui.separator();
+                    ui.heading("File types");
+                    if type_counts.is_empty() { ui.label("No uploaded files yet."); }
+                    else {
+                        let mut types: Vec<_> = type_counts.into_iter().collect();
+                        types.sort_by(|a, b| b.1.cmp(&a.1));
+                        for (kind, count) in types { ui.horizontal(|ui| { ui.label(kind); ui.add(egui::ProgressBar::new(count as f32 / self.files.len().max(1) as f32).text(format!("{count} files"))); }); }
+                    }
+                    ui.separator();
+                    ui.heading("Largest files");
+                    for file in self.dashboard["largest"].as_array().cloned().unwrap_or_default() {
+                        ui.label(format!("{} — {} bytes", file["name"].as_str().unwrap_or("File"), file["size"]));
+                    }
+                    ui.separator();
+                    ui.heading("Recent uploads");
+                    for file in self.dashboard["recent"].as_array().cloned().unwrap_or_default() {
+                        ui.label(format!("{} — {}", file["name"].as_str().unwrap_or("File"), file["created_at"].as_str().unwrap_or("")));
+                    }
                 }
                 Page::Uploads => {
                     ui.heading("Upload manager");
