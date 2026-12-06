@@ -554,9 +554,60 @@ fn mime_from_name(name: &str) -> &'static str {
     }
 }
 
+
+fn apply_nexvault_theme(ctx: &egui::Context) {
+    let mut visuals = egui::Visuals::dark();
+    let bg = egui::Color32::from_rgb(8, 10, 12);
+    let panel = egui::Color32::from_rgb(19, 26, 23);
+    let panel_deep = egui::Color32::from_rgb(14, 20, 18);
+    let raised = egui::Color32::from_rgb(26, 36, 32);
+    let acid = egui::Color32::from_rgb(199, 243, 107);
+    let text = egui::Color32::from_rgb(241, 244, 239);
+    let muted = egui::Color32::from_rgb(146, 156, 149);
+    let line = egui::Color32::from_rgba_unmultiplied(255, 255, 255, 28);
+
+    visuals.dark_mode = true;
+    visuals.panel_fill = bg;
+    visuals.window_fill = panel;
+    visuals.extreme_bg_color = panel_deep;
+    visuals.faint_bg_color = raised;
+    visuals.code_bg_color = panel_deep;
+    visuals.hyperlink_color = acid;
+    visuals.warn_fg_color = egui::Color32::from_rgb(237, 196, 126);
+    visuals.error_fg_color = egui::Color32::from_rgb(255, 154, 142);
+    visuals.selection.bg_fill = egui::Color32::from_rgb(54, 75, 39);
+    visuals.selection.stroke = egui::Stroke::new(1.0, acid);
+
+    visuals.widgets.noninteractive.bg_fill = panel;
+    visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, line);
+    visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, text);
+    visuals.widgets.inactive.bg_fill = raised;
+    visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, line);
+    visuals.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, text);
+    visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(43, 58, 43);
+    visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, acid);
+    visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.0, text);
+    visuals.widgets.active.bg_fill = acid;
+    visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0, acid);
+    visuals.widgets.active.fg_stroke = egui::Stroke::new(1.0, bg);
+    visuals.widgets.open.bg_fill = raised;
+    visuals.widgets.open.bg_stroke = egui::Stroke::new(1.0, acid);
+    visuals.widgets.open.fg_stroke = egui::Stroke::new(1.0, text);
+
+    let mut style = (*ctx.style()).clone();
+    style.visuals = visuals;
+    style.spacing.item_spacing = egui::vec2(10.0, 9.0);
+    style.spacing.button_padding = egui::vec2(12.0, 7.0);
+    style.spacing.interact_size = egui::vec2(40.0, 30.0);
+    style.spacing.window_margin = egui::Margin::same(18);
+    ctx.set_style(style);
+
+    let _ = muted;
+}
+
 impl eframe::App for NexVaultApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        ctx.set_visuals(egui::Visuals::light());
+        apply_nexvault_theme(ctx);
         let dropped=ctx.input(|input|input.raw.dropped_files.iter().filter_map(|file|file.path.clone()).collect::<Vec<_>>());
         if !dropped.is_empty(){self.queue_upload_paths(dropped);}
         let upload_messages:Vec<UploadUpdate>=if let Some(rx)=&self.upload_rx{let mut v=Vec::new();loop{match rx.try_recv(){Ok(m)=>v.push(m),Err(TryRecvError::Empty)=>break,Err(TryRecvError::Disconnected)=>break}}v}else{Vec::new()};
