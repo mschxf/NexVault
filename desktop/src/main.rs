@@ -1305,8 +1305,8 @@ impl eframe::App for NexVaultApp {
                         let files = self.vault_files.clone();
                         let visible: Vec<CloudFile> = files.into_iter().filter(|f| f.name.to_lowercase().contains(&search)).collect();
                         ui.horizontal(|ui| {
-                            let all_selected = !visible.is_empty() && visible.iter().all(|f| self.vault_selected_ids.contains(&f.id));
-                            if ui.checkbox(&mut {all_selected}, "Select all").changed() {
+                            let mut all_selected = !visible.is_empty() && visible.iter().all(|f| self.vault_selected_ids.contains(&f.id));
+                            if ui.checkbox(&mut all_selected, "Select all").changed() {
                                 if all_selected {
                                     for f in &visible { if !self.vault_selected_ids.contains(&f.id) { self.vault_selected_ids.push(f.id.clone()); } }
                                 } else {
