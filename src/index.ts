@@ -443,8 +443,10 @@ app.patch('/api/v1/keys/:id', async (req, res, next) => {
     let permissions: string[] | undefined;
     if (req.body?.permissions !== undefined) {
       if (!Array.isArray(req.body.permissions)) return jsonError(res, 400, 'Permissions must be an array');
-      permissions = [...new Set(req.body.permissions.filter((p: unknown) => p === 'files:read' || p === 'files:write'))];
-      if (permissions.length === 0) return jsonError(res, 400, 'Select at least one permission');
+      const validPermissions = req.body.permissions.filter((p: unknown): p is string => p === 'files:read' || p === 'files:write');
+      const uniquePermissions: string[] = Array.from(new Set<string>(validPermissions));
+      if (uniquePermissions.length === 0) return jsonError(res, 400, 'Select at least one permission');
+      permissions = uniquePermissions;
     }
     const scopeAll = typeof req.body?.scope_all === 'boolean' ? req.body.scope_all : undefined;
     const fileIds = req.body?.file_ids === undefined ? undefined : (Array.isArray(req.body.file_ids) ? req.body.file_ids.filter((v: unknown) => typeof v === 'string').slice(0, 500) : null);
