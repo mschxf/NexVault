@@ -413,7 +413,7 @@ impl NexVaultApp {
                 let kr=get("/api/v1/keys")?; let keys=if kr.status().is_success(){kr.json::<KeysResponse>().map(|v|v.keys).unwrap_or_default()}else{Vec::new()};
                 let dr=get("/api/v1/folders")?; let folders=if dr.status().is_success(){dr.json::<FoldersResponse>().map(|v|v.folders).unwrap_or_default()}else{Vec::new()};
                 let vr=get("/api/v1/vault/status")?; let vault_setup_mode=if vr.status().is_success(){!vr.json::<serde_json::Value>().ok().and_then(|v|v["configured"].as_bool()).unwrap_or(false)}else{true};
-                Ok(LoginBundle{token:login.id_token,files,keys,folders,vault_setup_mode})
+                Ok(LoginBundle{token:login.id_token,refresh_token:login.refresh_token,files,keys,folders,vault_setup_mode})
             })();
             let _=tx.send(result);
         });
