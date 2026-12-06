@@ -127,6 +127,7 @@ struct NexVaultApp {
     vault_token: Option<String>,
     vault_files: Vec<CloudFile>,
     vault_setup_mode: bool,
+    erase_vault_confirm: bool,
     login_rx: Option<Receiver<Result<LoginBundle, String>>>,
     folders: Vec<CloudFolder>,
     selected_folder: Option<String>,
@@ -186,6 +187,7 @@ impl Default for NexVaultApp {
             vault_token: None,
             vault_files: Vec::new(),
             vault_setup_mode: true,
+            erase_vault_confirm: false,
             login_rx: None,
             folders: Vec::new(),
             selected_folder: None,
@@ -289,6 +291,24 @@ impl NexVaultApp {
                 Err(e) => self.status = format!("Could not read vault files: {e}"),
             },
             Ok(response) => { self.vault_token = None; self.status = Self::api_error(response); }
+            Err(e) => self.status = format!("Network error: {e}"),
+        }
+    }
+
+    fn erase_personal_vault(&mut self) {
+        let response = self.auth_request(reqwest::Method::DELETE, "/api/v1/vault")
+            .json(&serde_json::json!({ "confirm": "ERASE MY PERSONAL VAULT" }))
+            .send();
+        match response {
+            Ok(response) if response.status().is_success() => {
+                self.vault_token = None;
+                self.vault_files.clear();
+                self.vault_password.clear();
+                self.vault_setup_mode = true;
+                self.erase_vault_confirm = false;
+                self.status = "Personal Vault erased. You can create a new one now.".into();
+            }
+            Ok(response) => self.status = Self::api_error(response),
             Err(e) => self.status = format!("Network error: {e}"),
         }
     }
@@ -1132,6 +1152,23 @@ impl eframe::App for NexVaultApp {
                             ui.label("Only visible while unlocked. Automatically locks after 15 minutes.");
                             if ui.button("＋ Add to vault").clicked() { self.upload_vault_file(); }
                             if ui.button("Lock now").clicked() { self.vault_token = None; self.vault_files.clear(); self.status = "Personal Vault locked.".into(); }
+                        });
+                        ui.separator();
+                        ui.collapsing("Danger zone — erase Personal Vault", |ui| {
+                            ui.label("Permanently deletes every file in this vault from Backblaze B2, removes its file records, and resets the vault password.");
+                            if !self.erase_vault_confirm {
+                                if ui.button("Erase Personal Vault…").clicked() {
+                                    self.erase_vault_confirm = true;
+                                }
+                            } else {
+                                ui.colored_label(egui::Color32::from_rgb(255, 120, 110), "This cannot be undone. Files outside your Personal Vault are not affected.");
+                                ui.horizontal(|ui| {
+                                    if ui.button("Cancel").clicked() { self.erase_vault_confirm = false; }
+                                    if ui.button("Permanently erase vault").clicked() {
+                                        self.erase_personal_vault();
+                                    }
+                                });
+                            }
                         });
                         ui.separator();
                         let search = self.search.to_lowercase();
