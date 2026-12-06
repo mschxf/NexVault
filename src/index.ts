@@ -428,7 +428,6 @@ app.patch('/api/v1/keys/:id', async (req, res, next) => {
     const fileIds = req.body?.file_ids === undefined ? undefined : (Array.isArray(req.body.file_ids) ? req.body.file_ids.filter((v: unknown) => typeof v === 'string').slice(0, 500) : null);
     const folderIds = req.body?.folder_ids === undefined ? undefined : (Array.isArray(req.body.folder_ids) ? req.body.folder_ids.filter((v: unknown) => typeof v === 'string').slice(0, 500) : null);
     if (fileIds === null || folderIds === null) return jsonError(res, 400, 'File and folder access lists must be arrays');
-    const finalScopeAll = scopeAll ?? true;
     if (scopeAll !== undefined || fileIds !== undefined || folderIds !== undefined) {
       const current = await query('SELECT scope_all, file_ids, folder_ids FROM api_keys WHERE id = $1 AND user_id = $2', [req.params.id, req.user!.uid]);
       if (!current.rows.length) return jsonError(res, 404, 'API key not found');
