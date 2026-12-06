@@ -6,7 +6,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { Readable } from 'node:stream';
 import { query, pool } from './database.js';
 import { requireAuth, hasPermission } from './auth.js';
-import { uploadObject, getObject, deleteObject } from './b2.js';
+import { uploadObject, getObject, deleteObject, permanentlyDeleteObject } from './b2.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -195,7 +195,7 @@ app.delete('/api/v1/vault', async (req, res, next) => {
 
     // S3 DeleteObject is idempotent, so a retry safely handles a partial B2 deletion.
     for (const file of files.rows) {
-      await deleteObject(file.object_key);
+      await permanentlyDeleteObject(file.object_key);
     }
 
     await client.query('DELETE FROM files WHERE user_id = $1 AND is_vault = TRUE', [req.user!.uid]);
