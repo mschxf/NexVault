@@ -978,19 +978,29 @@ impl eframe::App for NexVaultApp {
                 ui.heading("NEXVAULT");
             });
             ui.label(egui::RichText::new("YOUR CLOUD WORKSPACE").size(9.0).color(egui::Color32::from_rgb(115,135,165)));
-            ui.add_space(24.0);
-            if ui.add_sized([ui.available_width(), 38.0], egui::Button::new("＋   New upload")).clicked() && self.page == Page::Files { self.upload_file(); }
-            ui.add_space(14.0);
-            ui.label(egui::RichText::new("WORKSPACE").size(9.0).color(egui::Color32::from_rgb(120, 135, 125)));
-            if ui.selectable_label(self.page == Page::Dashboard, "▦  Overview").clicked() { self.page = Page::Dashboard; self.refresh_dashboard(); }
-            if ui.selectable_label(self.page == Page::Files, "⌂  My Drive").clicked() { self.page = Page::Files; }
-            if ui.selectable_label(self.page == Page::Uploads, "⇧  Upload manager").clicked() { self.page = Page::Uploads; }
-            if ui.selectable_label(self.page == Page::Starred, "★  Starred").clicked() { self.page = Page::Starred; self.refresh_stars(); }
-            if ui.selectable_label(self.page == Page::Shares, "↗  Shared links").clicked() { self.page = Page::Shares; self.refresh_shares(); }
-            if ui.selectable_label(self.page == Page::Activity, "⌁  API activity").clicked() { self.page = Page::Activity; self.refresh_activity(); }
-            if ui.selectable_label(self.page == Page::Vault, "▣  Personal Vault").clicked() { self.page = Page::Vault; }
-            if ui.selectable_label(self.page == Page::ApiKeys, "⚿  API keys").clicked() { self.page = Page::ApiKeys; }
-            if ui.selectable_label(self.page == Page::Settings, "⚙  Settings").clicked() { self.page = Page::Settings; }
+            ui.add_space(20.0);
+            if ui.add_sized([ui.available_width(), 40.0], egui::Button::new("＋   Upload files")).clicked() {
+                self.page = Page::Files;
+                self.upload_file();
+            }
+            ui.add_space(22.0);
+            ui.label(egui::RichText::new("YOUR FILES").size(10.0).strong().color(egui::Color32::from_rgb(135, 155, 185)));
+            ui.add_space(5.0);
+            if ui.selectable_label(self.page == Page::Files, "▦   My Drive").clicked() { self.page = Page::Files; }
+            if ui.selectable_label(self.page == Page::Starred, "★   Starred").clicked() { self.page = Page::Starred; self.refresh_stars(); }
+            if ui.selectable_label(self.page == Page::Vault, "▣   Personal Vault").clicked() { self.page = Page::Vault; }
+            ui.add_space(18.0);
+            ui.label(egui::RichText::new("WORKSPACE").size(10.0).strong().color(egui::Color32::from_rgb(135, 155, 185)));
+            ui.add_space(5.0);
+            if ui.selectable_label(self.page == Page::Dashboard, "⌂   Overview").clicked() { self.page = Page::Dashboard; self.refresh_dashboard(); }
+            ui.collapsing("More tools", |ui| {
+                if ui.selectable_label(self.page == Page::Uploads, "Upload manager").clicked() { self.page = Page::Uploads; }
+                if ui.selectable_label(self.page == Page::Shares, "Shared links").clicked() { self.page = Page::Shares; self.refresh_shares(); }
+                if ui.selectable_label(self.page == Page::ApiKeys, "API keys").clicked() { self.page = Page::ApiKeys; }
+                if ui.selectable_label(self.page == Page::Activity, "API activity").clicked() { self.page = Page::Activity; self.refresh_activity(); }
+            });
+            ui.add_space(8.0);
+            if ui.selectable_label(self.page == Page::Settings, "⚙   Settings").clicked() { self.page = Page::Settings; }
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
                 if ui.button("Sign out").clicked() {
                     self.token = None; self.files.clear(); self.keys.clear(); self.password.clear(); self.vault_token = None; self.vault_files.clear();
@@ -1232,14 +1242,14 @@ impl eframe::App for NexVaultApp {
                     }
                 }
                 Page::Vault => {
-                    ui.heading("Personal Vault — Full Workspace");
-                    ui.label("Private workspace. Lock it before leaving.");
+                    ui.heading("Personal Vault");
+                    ui.label("A private place for files you want to keep protected.");
                     ui.separator();
                     if self.vault_token.is_none() {
                         ui.vertical_centered(|ui|{ui.add_space(60.0);
                         ui.vertical_centered(|ui| {
-                            ui.heading("🔒  Personal Vault");
-                            ui.label("A private area protected by a separate password.");
+                            ui.heading("Unlock your Vault");
+                            ui.label("Enter your Vault password to see your private files.");
                             ui.add_space(14.0);
                             ui.set_max_width(360.0);
                             ui.add(egui::TextEdit::singleline(&mut self.vault_password).password(true).hint_text("Vault password"));
