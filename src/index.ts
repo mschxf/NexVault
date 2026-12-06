@@ -178,6 +178,47 @@ app.post('/api/v1/vault/unlock', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.delete('/api/v1/vault', async (req, res, next) => {
+  let client: import('pg').PoolClient | undefined;
+  try {
+    if (req.user!.authType !== 'firebase') return jsonError(res, 403, 'Firebase login required');
+    if (req.body?.confirm !== 'ERASE MY PERSONAL VAULT') {
+      return jsonError(res, 400, 'Confirmation phrase does not match');
+    }
+
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const files = await client.query<{ object_key: string }>(
+      'SELECT object_key FROM files WHERE user_id = $1 AND is_vault = TRUE FOR UPDATE',
+      [req.user!.uid]
+    );
+
+    // S3 DeleteObject is idempotent, so a retry safely handles a partial B2 deletion.
+    for (const file of files.rows) {
+      await deleteObject(file.object_key);
+    }
+
+    await client.query('DELETE FROM files WHERE user_id = $1 AND is_vault = TRUE', [req.user!.uid]);
+    await client.query('DELETE FROM vault_credentials WHERE user_id = $1', [req.user!.uid]);
+    await client.query('COMMIT');
+
+    for (const [token, session] of vaultSessions) {
+      if (session.uid === req.user!.uid) vaultSessions.delete(token);
+    }
+
+    res.json({ success: true, deleted_files: files.rowCount ?? files.rows.length });
+  } catch (error) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) {
+        console.error('Personal Vault erase rollback failed:', rollbackError);
+      }
+    }
+    next(error);
+  } finally {
+    client?.release();
+  }
+});
+
 app.get('/api/v1/vault/files', async (req, res, next) => {
   try {
     if (!requireVault(req, res)) return;
