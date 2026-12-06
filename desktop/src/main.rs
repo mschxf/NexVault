@@ -706,28 +706,28 @@ fn draw_nexvault_logo(ui: &mut egui::Ui, size: f32) {
     let painter = ui.painter();
     let black = egui::Color32::from_rgb(5, 7, 12);
     let blue = egui::Color32::from_rgb(35, 125, 255);
-    painter.rect_filled(rect, egui::CornerRadius::same(7), black);
+    painter.rect_filled(rect, egui::CornerRadius::same(7), blue);
     let folder = egui::Rect::from_min_size(
         egui::pos2(rect.left() + size * 0.13, rect.top() + size * 0.34),
         egui::vec2(size * 0.74, size * 0.48),
     );
-    painter.rect_filled(folder, egui::CornerRadius::same(4), blue);
+    painter.rect_filled(folder, egui::CornerRadius::same(4), black);
     let tab = egui::Rect::from_min_size(
         egui::pos2(rect.left() + size * 0.18, rect.top() + size * 0.22),
         egui::vec2(size * 0.30, size * 0.20),
     );
-    painter.rect_filled(tab, egui::CornerRadius::same(3), blue);
+    painter.rect_filled(tab, egui::CornerRadius::same(3), black);
     let cloud_y = rect.top() + size * 0.55;
-    painter.circle_filled(egui::pos2(rect.left() + size * 0.43, cloud_y), size * 0.13, black);
-    painter.circle_filled(egui::pos2(rect.left() + size * 0.58, cloud_y - size * 0.07), size * 0.17, black);
-    painter.circle_filled(egui::pos2(rect.left() + size * 0.70, cloud_y), size * 0.12, black);
+    painter.circle_filled(egui::pos2(rect.left() + size * 0.43, cloud_y), size * 0.13, blue);
+    painter.circle_filled(egui::pos2(rect.left() + size * 0.58, cloud_y - size * 0.07), size * 0.17, blue);
+    painter.circle_filled(egui::pos2(rect.left() + size * 0.70, cloud_y), size * 0.12, blue);
     painter.rect_filled(
         egui::Rect::from_min_max(
             egui::pos2(rect.left() + size * 0.32, cloud_y),
             egui::pos2(rect.left() + size * 0.79, cloud_y + size * 0.13),
         ),
         egui::CornerRadius::ZERO,
-        black,
+        blue,
     );
 }
 
