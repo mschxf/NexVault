@@ -701,6 +701,36 @@ impl NexVaultApp {
     }
 }
 
+fn draw_nexvault_logo(ui: &mut egui::Ui, size: f32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
+    let painter = ui.painter();
+    let black = egui::Color32::from_rgb(5, 7, 12);
+    let blue = egui::Color32::from_rgb(35, 125, 255);
+    painter.rect_filled(rect, egui::CornerRadius::same(7), black);
+    let folder = egui::Rect::from_min_size(
+        egui::pos2(rect.left() + size * 0.13, rect.top() + size * 0.34),
+        egui::vec2(size * 0.74, size * 0.48),
+    );
+    painter.rect_filled(folder, egui::CornerRadius::same(4), blue);
+    let tab = egui::Rect::from_min_size(
+        egui::pos2(rect.left() + size * 0.18, rect.top() + size * 0.22),
+        egui::vec2(size * 0.30, size * 0.20),
+    );
+    painter.rect_filled(tab, egui::CornerRadius::same(3), blue);
+    let cloud_y = rect.top() + size * 0.55;
+    painter.circle_filled(egui::pos2(rect.left() + size * 0.43, cloud_y), size * 0.13, black);
+    painter.circle_filled(egui::pos2(rect.left() + size * 0.58, cloud_y - size * 0.07), size * 0.17, black);
+    painter.circle_filled(egui::pos2(rect.left() + size * 0.70, cloud_y), size * 0.12, black);
+    painter.rect_filled(
+        egui::Rect::from_min_max(
+            egui::pos2(rect.left() + size * 0.32, cloud_y),
+            egui::pos2(rect.left() + size * 0.79, cloud_y + size * 0.13),
+        ),
+        egui::CornerRadius::ZERO,
+        black,
+    );
+}
+
 fn mime_from_name(name: &str) -> &'static str {
     match name.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str() {
         "txt" => "text/plain", "json" => "application/json", "html" => "text/html",
@@ -783,7 +813,7 @@ impl eframe::App for NexVaultApp {
                 ui.vertical_centered(|ui| {
                     ui.add_space(55.0);
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new("▰").size(34.0).strong().color(egui::Color32::from_rgb(35,125,255)));
+                        draw_nexvault_logo(ui, 42.0);
                         ui.heading("NEXVAULT");
                     });
                     ui.label("YOUR FILES. YOUR CLOUD.");
@@ -844,7 +874,7 @@ impl eframe::App for NexVaultApp {
         { egui::SidePanel::left("sidebar").resizable(false).default_width(190.0).show(ctx, |ui| {
             ui.add_space(22.0);
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("▰").strong().size(24.0).color(egui::Color32::from_rgb(55,145,255)));
+                draw_nexvault_logo(ui, 30.0);
                 ui.heading("NEXVAULT");
             });
             ui.label(egui::RichText::new("YOUR CLOUD WORKSPACE").size(9.0).color(egui::Color32::from_rgb(115,135,165)));
