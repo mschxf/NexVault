@@ -343,19 +343,21 @@ impl NexVaultApp {
     fn upload_vault_file(&mut self) {
         let Some(path) = rfd::FileDialog::new().pick_file() else { return };
         let result = (|| -> Result<String, String> {
-            let bytes = fs::read(&path).map_err(|e| format!("Could not read file: {e}"))?;
+            let total = fs::metadata(&path).map_err(|e| format!("Could not inspect file: {e}"))?.len();
+            if total > 5_000_000_000 { return self.status = "Files larger than 5 GB cannot be uploaded.".into(); }
             let name = path.file_name().ok_or("Invalid file name")?.to_string_lossy().to_string();
             let mime = mime_from_name(&name);
             let metadata = self.vault_request(reqwest::Method::POST, "/api/v1/vault/uploads")
-                .json(&serde_json::json!({ "name": name, "size": bytes.len(), "content_type": mime }))
+                .json(&serde_json::json!({ "name": name, "size": total, "content_type": mime }))
                 .send().map_err(|e| format!("Could not create vault upload: {e}"))?;
             if !metadata.status().is_success() { return Err(Self::api_error(metadata)); }
             let info: serde_json::Value = metadata.json().map_err(|e| format!("Invalid upload response: {e}"))?;
             let endpoint = info.get("upload_endpoint").and_then(|v| v.as_str()).ok_or("Upload endpoint missing")?;
+            let file = fs::File::open(&path).map_err(|e| format!("Could not open file: {e}"))?;
             let upload = self.vault_request(reqwest::Method::PUT, endpoint)
                 .header(reqwest::header::CONTENT_TYPE, mime)
-                .header(reqwest::header::CONTENT_LENGTH, bytes.len().to_string())
-                .body(bytes).send().map_err(|e| format!("Upload failed: {e}"))?;
+                .header(reqwest::header::CONTENT_LENGTH, total.to_string())
+                .body(reqwest::blocking::Body::new(file)).send().map_err(|e| format!("Upload failed: {e}"))?;
             if !upload.status().is_success() { return Err(Self::api_error(upload)); }
             Ok("Vault upload complete.".into())
         })();
@@ -682,13 +684,14 @@ impl NexVaultApp {
     }
 
     fn upload_path(&self, path: PathBuf) -> Result<String, String> {
-        let bytes = fs::read(&path).map_err(|e| format!("Could not read file: {e}"))?;
+        let total = fs::metadata(&path).map_err(|e| format!("Could not inspect file: {e}"))?.len();
+        if total > 5_000_000_000 { return Err("Files larger than 5 GB cannot be uploaded.".into()); }
         let name = path.file_name().ok_or("Invalid file name")?.to_string_lossy().to_string();
         let mime = mime_from_name(&name);
         let metadata = self.auth_request(reqwest::Method::POST, "/api/v1/uploads")
             .json(&serde_json::json!({
                 "name": name,
-                "size": bytes.len(),
+                "size": total,
                 "content_type": mime,
                 "is_public": false,
                 "folder_id": self.selected_folder
@@ -697,10 +700,11 @@ impl NexVaultApp {
         if !metadata.status().is_success() { return Err(Self::api_error(metadata)); }
         let info: serde_json::Value = metadata.json().map_err(|e| format!("Invalid upload response: {e}"))?;
         let endpoint = info.get("upload_endpoint").and_then(|v| v.as_str()).ok_or("Upload endpoint missing")?;
+        let file = fs::File::open(&path).map_err(|e| format!("Could not open file: {e}"))?;
         let upload = self.auth_request(reqwest::Method::PUT, endpoint)
             .header(reqwest::header::CONTENT_TYPE, mime)
-            .header(reqwest::header::CONTENT_LENGTH, bytes.len().to_string())
-            .body(bytes)
+            .header(reqwest::header::CONTENT_LENGTH, total.to_string())
+            .body(reqwest::blocking::Body::new(file))
             .send().map_err(|e| format!("Upload failed: {e}"))?;
         if !upload.status().is_success() { return Err(Self::api_error(upload)); }
         Ok("Upload complete.".into())
@@ -712,12 +716,12 @@ impl NexVaultApp {
         self.status = format!("Downloading {}…", file.name);
         let result = self.auth_request(reqwest::Method::GET, &format!("/api/v1/files/{}/download", file.id)).send();
         match result {
-            Ok(response) if response.status().is_success() => match response.bytes() {
-                Ok(bytes) => match fs::write(&path, &bytes) {
-                    Ok(()) => self.status = format!("Downloaded to {}", path.display()),
-                    Err(e) => self.status = format!("Could not save file: {e}"),
+            Ok(mut response) if response.status().is_success() => match fs::File::create(&path) {
+                Ok(mut output) => match io::copy(&mut response, &mut output) {
+                    Ok(_) => self.status = format!("Downloaded to {}", path.display()),
+                    Err(e) => self.status = format!("Download failed while saving: {e}"),
                 },
-                Err(e) => self.status = format!("Download failed: {e}"),
+                Err(e) => self.status = format!("Could not create file: {e}"),
             },
             Ok(response) => self.status = Self::api_error(response),
             Err(e) => self.status = format!("Network error: {e}"),
