@@ -3,7 +3,7 @@
 use eframe::egui;
 use reqwest::blocking::Client;
 use serde::Deserialize;
-use std::{fs, io::{self, Read, Cursor}, path::PathBuf, sync::{Arc, atomic::{AtomicBool, Ordering}, mpsc::{self, Receiver, Sender, TryRecvError}}, thread, time::Duration};
+use std::{fs, io::{self, Read}, path::PathBuf, sync::{Arc, atomic::{AtomicBool, Ordering}, mpsc::{self, Receiver, Sender, TryRecvError}}, thread, time::Duration};
 
 const API_BASE: &str = "https://nexvault-mu5r.onrender.com";
 const FIREBASE_API_KEY: &str = "AIzaSyCVsO9OcmEdr7ZwxUvUfie1TMotLMT08f0";
@@ -97,8 +97,8 @@ struct LoginBundle { token: String, refresh_token: String, files: Vec<CloudFile>
 #[derive(Clone)]
 struct UploadJob { name: String, path: PathBuf, sent: u64, total: u64, state: String }
 enum UploadUpdate { Started { name:String, path:PathBuf, total:u64 }, Progress { name:String, sent:u64, total:u64 }, Finished { name:String, result:Result<(),String> }, QueueFinished }
-struct ProgressReader { cursor: Cursor<Vec<u8>>, tx: Sender<UploadUpdate>, name:String, total:u64, cancel:Arc<AtomicBool> }
-impl Read for ProgressReader { fn read(&mut self, buffer:&mut [u8])->io::Result<usize>{if self.cancel.load(Ordering::Relaxed){return Err(io::Error::new(io::ErrorKind::Interrupted,"Upload canceled"));}let n=self.cursor.read(buffer)?;if n>0{let sent=self.cursor.position();let _=self.tx.send(UploadUpdate::Progress{name:self.name.clone(),sent,total:self.total});}Ok(n)} }
+struct ProgressReader { file: fs::File, tx: Sender<UploadUpdate>, name:String, total:u64, sent:u64, cancel:Arc<AtomicBool> }
+impl Read for ProgressReader { fn read(&mut self, buffer:&mut [u8])->io::Result<usize>{if self.cancel.load(Ordering::Relaxed){return Err(io::Error::new(io::ErrorKind::Interrupted,"Upload canceled"));}let n=self.file.read(buffer)?;if n>0{self.sent=self.sent.saturating_add(n as u64);let _=self.tx.send(UploadUpdate::Progress{name:self.name.clone(),sent:self.sent,total:self.total});}Ok(n)} }
 #[derive(Deserialize)]
 struct KeysResponse { keys: Vec<ApiKey> }
 
@@ -653,8 +653,10 @@ impl NexVaultApp {
                     continue;
                 }
                 let result=(||->Result<(),String>{
-                    let bytes=fs::read(&path).map_err(|e|format!("Could not read file: {e}"))?;
-                    let total=bytes.len() as u64;
+                    let metadata=fs::metadata(&path).map_err(|e|format!("Could not inspect file: {e}"))?;
+                    let total=metadata.len();
+                    if total > 5_000_000_000 { return Err("Files larger than 5 GB cannot be uploaded.".into()); }
+                    let file=fs::File::open(&path).map_err(|e|format!("Could not open file: {e}"))?;
                     let _=tx.send(UploadUpdate::Started{name:name.clone(),path:path.clone(),total});
                     if worker_cancel.load(Ordering::Relaxed){return Err("Canceled".into());}
                     let mime=mime_from_name(&name);
@@ -664,7 +666,7 @@ impl NexVaultApp {
                     if !meta.status().is_success(){let body=meta.text().unwrap_or_default();return Err(format!("Create upload failed: {body}"));}
                     let data=meta.json::<serde_json::Value>().map_err(|e|e.to_string())?;
                     let endpoint=data["upload_endpoint"].as_str().ok_or("Upload endpoint missing")?;
-                    let reader=ProgressReader{cursor:Cursor::new(bytes),tx:tx.clone(),name:name.clone(),total,cancel:worker_cancel.clone()};
+                    let reader=ProgressReader{file,tx:tx.clone(),name:name.clone(),total,sent:0,cancel:worker_cancel.clone()};
                     let upload=client.put(format!("{API_BASE}{endpoint}")).bearer_auth(&token)
                         .header(reqwest::header::CONTENT_TYPE,mime)
                         .header(reqwest::header::CONTENT_LENGTH,total.to_string())
