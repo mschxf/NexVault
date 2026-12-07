@@ -1374,7 +1374,6 @@ impl eframe::App for NexVaultApp {
                             }
                         });
                     }
-                    }
                 }
                 Page::ApiKeys => {
                     ui.heading("Manage API access");
