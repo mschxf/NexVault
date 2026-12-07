@@ -993,7 +993,7 @@ impl eframe::App for NexVaultApp {
                 draw_nexvault_logo(ui, 30.0);
                 ui.heading("NEXVAULT");
             });
-            ui.label(egui::RichText::new("YOUR CLOUD WORKSPACE").size(9.0).color(egui::Color32::from_rgb(115,135,165)));
+            ui.label(egui::RichText::new("YOUR CLOUD WORKSPACE").size(9.0).color(egui::Color32::from_rgb(130, 155, 195)));
             ui.add_space(20.0);
             if ui.add_sized([ui.available_width(), 40.0], egui::Button::new("＋   Upload files")).clicked() {
                 self.page = Page::Files;
@@ -1117,7 +1117,7 @@ impl eframe::App for NexVaultApp {
                                         ui.label(egui::RichText::new("★").color(egui::Color32::from_rgb(55, 145, 255)).size(18.0));
                                         ui.vertical(|ui|{
                                             ui.label(egui::RichText::new(&file.name).strong());
-                                            ui.label(egui::RichText::new(format!("{} · {}",file.size_text(),file.timestamp_text())).size(10.0).color(egui::Color32::from_rgb(146,156,149)));
+                                            ui.label(egui::RichText::new(format!("{} · {}",file.size_text(),file.timestamp_text())).size(10.0).color(egui::Color32::from_rgb(150, 165, 190)));
                                         });
                                         if ui.button("Open").clicked(){self.open_preview(ctx,&file);}
                                         if ui.button("Unstar").clicked(){self.toggle_star("file",id);}
@@ -1149,7 +1149,7 @@ impl eframe::App for NexVaultApp {
                     if let Some(file)=self.preview_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Preview: {}",file.name));if ui.button("Open with Windows").clicked(){if let Some(bytes)=&self.preview_bytes{let path=std::env::temp_dir().join(&file.name);if fs::write(&path,bytes).is_ok(){let _=std::process::Command::new("cmd").arg("/C").arg("start").arg("").arg(path.as_os_str()).spawn();}}}if ui.button("Close preview").clicked(){self.preview_file=None;self.preview_image=None;self.preview_bytes=None;}});ui.separator();if let Some(texture)=&self.preview_image{ui.centered_and_justified(|ui|{ui.image((texture.id(),texture.size_vec2()));});}else{ui.add(egui::TextEdit::multiline(&mut self.preview_text).desired_rows(28).desired_width(f32::INFINITY).interactive(false));}} else if let Some(file)=self.editor_file.clone(){ui.horizontal(|ui|{ui.heading(format!("Editing: {}",file.name));if ui.button("Back to Drive").clicked(){self.editor_file=None;}if ui.button("Save changes").clicked(){self.save_editor();}});ui.add(egui::TextEdit::multiline(&mut self.editor_text).code_editor().desired_rows(30).desired_width(f32::INFINITY));} else {
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
-                            ui.label(egui::RichText::new("YOUR STORAGE").size(9.0).color(egui::Color32::from_rgb(120, 135, 125)));
+                            ui.label(egui::RichText::new("YOUR STORAGE").size(9.0).color(egui::Color32::from_rgb(130, 150, 180)));
                             ui.label(egui::RichText::new("All your files in one place").size(13.0));
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1167,13 +1167,13 @@ impl eframe::App for NexVaultApp {
                     });
                     ui.add_space(12.0);
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new("NAME").size(9.0).color(egui::Color32::from_rgb(120, 135, 125)));
+                        ui.label(egui::RichText::new("NAME").size(9.0).color(egui::Color32::from_rgb(130, 150, 180)));
                         ui.add_space(260.0);
-                        ui.label(egui::RichText::new("SIZE").size(9.0).color(egui::Color32::from_rgb(120, 135, 125)));
+                        ui.label(egui::RichText::new("SIZE").size(9.0).color(egui::Color32::from_rgb(130, 150, 180)));
                         ui.add_space(55.0);
-                        ui.label(egui::RichText::new("VISIBILITY").size(9.0).color(egui::Color32::from_rgb(120, 135, 125)));
+                        ui.label(egui::RichText::new("VISIBILITY").size(9.0).color(egui::Color32::from_rgb(130, 150, 180)));
                         ui.add_space(65.0);
-                        ui.label(egui::RichText::new("LAST UPLOADED").size(9.0).color(egui::Color32::from_rgb(120, 135, 125)));
+                        ui.label(egui::RichText::new("LAST UPLOADED").size(9.0).color(egui::Color32::from_rgb(130, 150, 180)));
                     });
                     if !self.selected_file_ids.is_empty() {
                         ui.separator();
@@ -1240,7 +1240,7 @@ impl eframe::App for NexVaultApp {
                                                 if ui.add_enabled(file.uploaded && !self.busy, egui::Button::new(egui::RichText::new(&file.name).strong().size(13.0)).frame(false)).clicked() {
                                                     self.open_preview(ctx, file);
                                                 }
-                                                ui.label(egui::RichText::new(format!("{}  ·  {}", file.size_text(), if file.is_public {"Public"} else {"Private"})).size(10.0).color(egui::Color32::from_rgb(146,156,149)));
+                                                ui.label(egui::RichText::new(format!("{}  ·  {}", file.size_text(), if file.is_public {"Public"} else {"Private"})).size(10.0).color(egui::Color32::from_rgb(150, 165, 190)));
                                             });
                                             ui.add_space(18.0);
                                             ui.label(file.timestamp_text());
