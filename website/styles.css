@@ -13,3 +13,62 @@
 .orbit{border-color:rgba(75,145,255,.35)}
 .core{border-color:rgba(75,145,255,.65);box-shadow:0 0 80px rgba(75,145,255,.22),inset 0 0 35px rgba(75,145,255,.12)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* NexVault brand palette: midnight black, electric blue, and white. */
+:root {
+  color-scheme: dark;
+  --bg: #05080f;
+  --panel: #0d1422;
+  --text: #ffffff;
+  --muted: #a6b5cc;
+  --line: rgba(150, 185, 245, .14);
+  --acid: #398bff;
+  --accent-glow: #398bff;
+}
+body:before {
+  background:
+    radial-gradient(ellipse at 80% 25%, rgba(32, 104, 220, .22), transparent 42%),
+    radial-gradient(ellipse at 10% 45%, rgba(20, 65, 145, .16), transparent 40%);
+}
+nav, .hero-foot, .signal-row, .footer { color: #9aabc4; }
+.text-link, .visual-caption b, .footer .brand { color: #ffffff; }
+.sidebar { background: #080e19; color: #b3c2d8; }
+.sidebar > small, .kicker, .content-label { color: #8296b5; }
+.sidebar .selected {
+  background: rgba(57, 139, 255, .17);
+  color: #ffffff;
+}
+.profile > i { background: #142e52; color: #69aaff; }
+.folders > div, .folder-pills b { background: #111e32; }
+.folders small, .file small { color: #9aabc4; }
+.feature-card { background: linear-gradient(145deg, #111b2c, #090f1b); }
+.feature-head > span, .feature-head .violet, .feature-head .blue {
+  background: rgba(57, 139, 255, .15);
+  color: #69aaff;
+}
+.folder-pills .green { color: #69aaff; }
+.vault {
+  border-color: rgba(57, 139, 255, .3);
+  background: rgba(57, 139, 255, .08);
+}
+.vault i { border-color: rgba(105, 170, 255, .55); color: #69aaff; }
+.vault small { color: #9fc5ff; }
+.api { background: #080e19; }
+.download-section {
+  background:
+    radial-gradient(ellipse at 82% 45%, rgba(35, 105, 220, .2), transparent 38%),
+    linear-gradient(110deg, #101d33, #080e19 70%);
+}
+.app-shell { background: #0b1424; border-color: rgba(105, 170, 255, .25); }
+.app-top { background: #111f35; }
+.app-main .sidebar { background: #080e19; }
+.app-main .selected { color: #ffffff; }
+.app-status, .app-controls { color: #9aabc4; }
+.app-heading h3, .feature-card h3, .steps span b { color: #ffffff; }
+.search { color: #a6b5cc; }
+.file { color: #f4f7ff; }
+.file .txt, .file .png, .file .zip {
+  background: rgba(57, 139, 255, .14);
+  color: #80b7ff;
+}
