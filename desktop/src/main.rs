@@ -344,7 +344,7 @@ impl NexVaultApp {
         let Some(path) = rfd::FileDialog::new().pick_file() else { return };
         let result = (|| -> Result<String, String> {
             let total = fs::metadata(&path).map_err(|e| format!("Could not inspect file: {e}"))?.len();
-            if total > 5_000_000_000 { return self.status = "Files larger than 5 GB cannot be uploaded.".into(); }
+            if total > 5_000_000_000 { return Err("Files larger than 5 GB cannot be uploaded.".into()); }
             let name = path.file_name().ok_or("Invalid file name")?.to_string_lossy().to_string();
             let mime = mime_from_name(&name);
             let metadata = self.vault_request(reqwest::Method::POST, "/api/v1/vault/uploads")
@@ -402,9 +402,12 @@ impl NexVaultApp {
     fn download_vault_file(&mut self, file: &CloudFile) {
         let Some(path) = rfd::FileDialog::new().set_file_name(&file.name).save_file() else { return };
         match self.vault_request(reqwest::Method::GET, &format!("/api/v1/files/{}/download", file.id)).send() {
-            Ok(response) if response.status().is_success() => match response.bytes() {
-                Ok(bytes) => self.status = fs::write(&path, &bytes).map(|_| format!("Downloaded to {}", path.display())).unwrap_or_else(|e| format!("Could not save file: {e}")),
-                Err(e) => self.status = format!("Download failed: {e}"),
+            Ok(mut response) if response.status().is_success() => match fs::File::create(&path) {
+                Ok(mut output) => match io::copy(&mut response, &mut output) {
+                    Ok(_) => self.status = format!("Downloaded to {}", path.display()),
+                    Err(e) => self.status = format!("Download failed while saving: {e}"),
+                },
+                Err(e) => self.status = format!("Could not create file: {e}"),
             },
             Ok(response) => self.status = Self::api_error(response),
             Err(e) => self.status = format!("Network error: {e}"),
