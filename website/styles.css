@@ -98,3 +98,39 @@ nav,.eyebrow,.hero-foot,.signal-row,.footer { color:#a6b5cc; }
 .file small,.folders small { color:#a6b5cc; }
 .button,.nav-cta,.app-heading>b { background:#398bff; color:#fff; }
 .button:hover { background:#65a5ff; }
+
+
+/* NexVault palette v2: blue is the dominant brand color; black is the accent. */
+:root{--bg:#0b3d91;--panel:#1049a5;--text:#fff;--muted:#d5e4ff;--line:rgba(255,255,255,.2);--acid:#2f83ff;--accent-glow:#2f83ff}
+html,body{background:#0b3d91;color:#fff}
+body:before{height:1100px;background:radial-gradient(ellipse at 75% 15%,rgba(91,166,255,.48),transparent 48%),radial-gradient(ellipse at 12% 55%,rgba(0,22,65,.42),transparent 48%)}
+.topbar{background:rgba(5,8,15,.96);border-bottom-color:rgba(255,255,255,.16)}
+nav,.eyebrow,.hero-foot,.signal-row,.footer{color:#d5e4ff}
+.hero h1,.section h2,.download-copy h2,.app-heading h3,.feature-card h3,.steps span b,.visual-caption b,.text-link{color:#fff}
+.hero-description,.section-intro>p,.feature-card p,.download-copy>p,.steps p{color:#e0ebff}
+.nav-cta,.button,.app-heading>b{background:#05080f;color:#fff}
+.button:hover,.nav-cta:hover{background:#171e2b;color:#fff}
+.app-shell{background:#1252b5;border-color:rgba(255,255,255,.24)}
+.app-top,.app-main .sidebar,.sidebar{background:#05080f;color:#fff}
+.sidebar>small,.kicker,.content-label{color:#c4dcff}
+.sidebar .selected,.profile>i{background:#1768dc;color:#fff}
+.app-content{background:#1252b5}
+.search{background:#05080f;border-color:rgba(255,255,255,.22);color:#fff}
+.folders>div{background:#1760c8;border-color:rgba(255,255,255,.2)}
+.folders b,.file,.folder-pills b{color:#fff}
+.folders small,.file small{color:#e0ebff}
+.feature-card{background:linear-gradient(145deg,#1760c8,#0b3d91);border-color:rgba(255,255,255,.22)}
+.feature-card:hover{border-color:#fff}
+.feature-head>span,.feature-head .violet,.feature-head .blue{background:#05080f;color:#fff}
+.folder-pills b{background:#05080f;border-color:rgba(255,255,255,.15)}
+.folder-pills .green{color:#fff}
+.vault{background:#05080f;border-color:rgba(255,255,255,.24)}
+.vault i{color:#fff;border-color:#2f83ff}
+.vault small{color:#d5e4ff}
+.api{background:#05080f;border-color:rgba(255,255,255,.18)}
+.download-section{background:linear-gradient(115deg,#1768dc,#0b3d91 72%);border-color:rgba(255,255,255,.28)}
+.orbit{border-color:rgba(255,255,255,.28)}
+.core{background:#05080f;color:#fff;border-color:#fff}
+.steps,.steps>div,.footer{border-color:rgba(255,255,255,.22)}
+.footer .brand,.footer>a:last-child{color:#fff}
+.file .txt,.file .png,.file .zip{background:#05080f;color:#fff}
