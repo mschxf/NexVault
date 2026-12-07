@@ -889,12 +889,19 @@ fn apply_nexvault_theme(ctx: &egui::Context) {
     visuals.widgets.open.bg_stroke = egui::Stroke::new(1.0_f32, acid);
     visuals.widgets.open.fg_stroke = egui::Stroke::new(1.0_f32, text);
 
+    // Softer, consistent surfaces across buttons, panels, and input fields.
+    visuals.widgets.noninteractive.corner_radius = egui::CornerRadius::same(8);
+    visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(7);
+    visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(7);
+    visuals.widgets.active.corner_radius = egui::CornerRadius::same(7);
+    visuals.widgets.open.corner_radius = egui::CornerRadius::same(7);
+
     let mut style = (*ctx.style()).clone();
     style.visuals = visuals;
-    style.spacing.item_spacing = egui::vec2(10.0, 9.0);
-    style.spacing.button_padding = egui::vec2(12.0, 7.0);
-    style.spacing.interact_size = egui::vec2(40.0, 30.0);
-    style.spacing.window_margin = egui::Margin::same(18);
+    style.spacing.item_spacing = egui::vec2(12.0, 11.0);
+    style.spacing.button_padding = egui::vec2(14.0, 9.0);
+    style.spacing.interact_size = egui::vec2(42.0, 34.0);
+    style.spacing.window_margin = egui::Margin::same(20);
     ctx.set_style(style);
 
     let _ = muted;
@@ -980,7 +987,7 @@ impl eframe::App for NexVaultApp {
             return;
         }
 
-        { egui::SidePanel::left("sidebar").resizable(false).default_width(190.0).show(ctx, |ui| {
+        { egui::SidePanel::left("sidebar").resizable(false).default_width(220.0).show(ctx, |ui| {
             ui.add_space(22.0);
             ui.horizontal(|ui| {
                 draw_nexvault_logo(ui, 30.0);
@@ -1025,7 +1032,7 @@ impl eframe::App for NexVaultApp {
                 ui.heading(match self.page { Page::Dashboard => "Overview", Page::Files => "My Drive", Page::Uploads => "Upload manager", Page::Starred => "Starred", Page::Shares => "Shared links", Page::Activity => "API activity", Page::Vault => "Personal Vault", Page::ApiKeys => "API keys", Page::Settings => "Settings" });
                 ui.add_space(18.0);
                 ui.label(egui::RichText::new("⌕").size(18.0).color(egui::Color32::from_rgb(55,145,255)));
-                ui.add_sized([320.0, 34.0], egui::TextEdit::singleline(&mut self.search).hint_text("Search your files and folders…"));
+                ui.add_sized([360.0, 36.0], egui::TextEdit::singleline(&mut self.search).hint_text("Search your files and folders…"));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Refresh").clicked() {
                         if self.page == Page::Files { self.refresh_files(); } else if self.page == Page::Vault { if self.vault_token.is_some() { self.refresh_vault(); } } else if self.page == Page::ApiKeys { self.refresh_keys(); } else if self.page == Page::Dashboard { self.refresh_dashboard(); } else if self.page == Page::Starred { self.refresh_stars(); } else if self.page == Page::Shares { self.refresh_shares(); } else if self.page == Page::Activity { self.refresh_activity(); }
