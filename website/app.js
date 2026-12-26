@@ -44,12 +44,23 @@
         }
         const data = await listResponse.json();
         const files = Array.isArray(data.files) ? data.files : [];
-        const installer = files.find(file =>
+        const exactMatch = files.find(file =>
           typeof file.name === "string" &&
           file.name.toLowerCase() === installerName.toLowerCase()
         );
+        // If the uploaded installer has a different name, accept it only when
+        // the key can see exactly one .exe file. This works safely with a
+        // read-only key scoped to the single installer.
+        const exeFiles = files.filter(file =>
+          typeof file.name === "string" && file.name.toLowerCase().endsWith(".exe")
+        );
+        const installer = exactMatch || (exeFiles.length === 1 ? exeFiles[0] : null);
         if (!installer || !installer.id) {
-          throw new Error(`The file "${installerName}" was not found. Make sure it is uploaded to NexVault and the API key is scoped to it.`);
+          throw new Error(
+            files.length === 0
+              ? "No files are visible to the download key. Check that the installer is uploaded and that this key is scoped to it with files:read permission."
+              : `Could not identify one Windows installer. The key can see ${exeFiles.length} .exe files. Rename the installer to "${installerName}" or configure its file ID.`
+          );
         }
         fileId = installer.id;
       }
