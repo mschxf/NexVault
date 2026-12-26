@@ -49,6 +49,55 @@ function requireVault(req: Request, res: Response): boolean {
   return true;
 }
 
+app.get('/', (_req, res) => {
+  res.type('html').send(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d18">
+  <meta name="description" content="NexVault API service information and status.">
+  <title>NexVault API</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#080d18;color:#f7f9fc}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#12366a 0,transparent 48%),#080d18;display:grid;place-items:center;padding:28px}
+    main{width:min(680px,100%);border:1px solid #1e3352;border-radius:24px;background:rgba(12,20,35,.94);padding:clamp(28px,6vw,52px);box-shadow:0 28px 90px #0008}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:750;letter-spacing:.02em;font-size:19px}
+    .mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#3297ff,#1455c0);display:grid;place-items:center;font-weight:850;color:white;box-shadow:0 8px 24px #1673df55}
+    .eyebrow{margin:44px 0 12px;color:#65aaff;text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:800}
+    h1{font-size:clamp(36px,7vw,54px);line-height:1.05;letter-spacing:-.045em;margin:0}
+    .intro{color:#aab8cc;font-size:16px;line-height:1.7;max-width:510px;margin:18px 0 30px}
+    .status{display:flex;align-items:center;gap:10px;padding:14px 16px;border:1px solid #244b42;background:#10251f;border-radius:12px;color:#c8f5df;font-size:14px}
+    .dot{width:9px;height:9px;border-radius:50%;background:#35d391;box-shadow:0 0 14px #35d391}
+    .links{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+    a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px;padding:12px 16px;font-size:14px;font-weight:700}
+    .primary{background:#247be5;color:white}.secondary{border:1px solid #30435f;color:#dce8f8}
+    footer{margin-top:38px;padding-top:20px;border-top:1px solid #1d2a3e;color:#71839d;font-size:12px}
+    code{color:#9fcaff}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand"><div class="mark">N</div><span>NexVault</span></div>
+    <p class="eyebrow">Developer service</p>
+    <h1>NexVault API</h1>
+    <p class="intro">The secure API powering NexVault file storage, sharing, and account services.</p>
+    <div class="status"><span class="dot"></span><span id="status">Checking API status…</span></div>
+    <div class="links">
+      <a class="primary" href="https://nexvault.cc">Visit NexVault</a>
+      <a class="secondary" href="/health">Health endpoint</a>
+    </div>
+    <footer>Base URL: <code>https://api.nexvault.cc</code></footer>
+  </main>
+  <script>
+    fetch('/health').then(r=>{if(!r.ok)throw new Error('offline');return r.json()})
+      .then(data=>{document.getElementById('status').textContent=data.service+' is online';})
+      .catch(()=>{document.getElementById('status').textContent='API status unavailable';document.querySelector('.status').style.borderColor='#704040';document.querySelector('.status').style.background='#2b171b';document.querySelector('.dot').style.background='#ef7777';});
+  </script>
+</body>
+</html>`);
+});
+
 app.get('/health', (_req, res) => res.json({ status: 'online', service: 'NexVault API' }));
 
 // Public files are streamed through this API; no B2 URL or credential is exposed.
