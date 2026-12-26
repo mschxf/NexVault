@@ -1012,7 +1012,7 @@ impl eframe::App for NexVaultApp {
             ui.collapsing("More tools", |ui| {
                 if ui.selectable_label(self.page == Page::Uploads, "Upload manager").clicked() { self.page = Page::Uploads; }
                 if ui.selectable_label(self.page == Page::Shares, "Shared links").clicked() { self.page = Page::Shares; self.refresh_shares(); }
-                if ui.selectable_label(self.page == Page::ApiKeys, "API keys").clicked() { self.page = Page::ApiKeys; }
+                if ui.selectable_label(self.page == Page::ApiKeys, "API keys").clicked() { self.page = Page::ApiKeys; self.refresh_keys(); }
                 if ui.selectable_label(self.page == Page::Activity, "API activity").clicked() { self.page = Page::Activity; self.refresh_activity(); }
             });
             ui.add_space(8.0);
