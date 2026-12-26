@@ -134,3 +134,59 @@ nav,.eyebrow,.hero-foot,.signal-row,.footer{color:#d5e4ff}
 .steps,.steps>div,.footer{border-color:rgba(255,255,255,.22)}
 .footer .brand,.footer>a:last-child{color:#fff}
 .file .txt,.file .png,.file .zip{background:#05080f;color:#fff}
+
+/* Shared NexVault developer-portal palette: midnight charcoal, navy panels, electric blue. */
+:root{
+  color-scheme:dark;
+  --bg:#080a0c;
+  --panel:#111a25;
+  --text:#f1f4ef;
+  --muted:#929c95;
+  --line:#ffffff17;
+  --acid:#4b91ff;
+  --accent-glow:#4b91ff;
+}
+html,body{background:#080a0c;color:#f1f4ef}
+body:before{
+  background:
+    radial-gradient(ellipse at 78% 5%,#183a6b55,transparent 48%),
+    radial-gradient(ellipse at 10% 35%,#122c4b35,transparent 42%);
+}
+.topbar{background:rgba(8,10,12,.88);border-bottom-color:#ffffff17}
+nav,.eyebrow,.hero-foot,.signal-row,.footer{color:#aab3ad}
+.hero-description,.section-intro>p,.feature-card p,.download-copy>p,.steps p{color:#929c95}
+.hero h1 em,.section h2 em,.download-copy h2 em,.acid{color:#4b91ff}
+.nav-cta,.button,.app-heading>b{background:#4b91ff;color:#07111f}
+.button:hover,.nav-cta:hover{background:#78adff;color:#07111f}
+.app-shell{background:#0d141d;border-color:#4b91ff30}
+.app-top{background:#111a25;border-bottom-color:#ffffff17}
+.app-main .sidebar,.sidebar{background:#080e16;color:#aab3ad}
+.sidebar>small,.kicker,.content-label{color:#8494a8}
+.sidebar .selected{background:#18304b;color:#f1f4ef}
+.profile>i{background:#18304b;color:#91c2ff}
+.app-content{background:#0d141d}
+.search{background:#080e16;border-color:#ffffff20;color:#aab5ad}
+.folders>div{background:#111a25;border-color:#ffffff17}
+.folders b,.file,.folder-pills b{color:#f1f4ef}
+.folders small,.file small{color:#929c95}
+.feature-card{background:linear-gradient(145deg,#151e2a,#0e141c);border-color:#ffffff17}
+.feature-card:hover{border-color:#4b91ff70}
+.feature-head>span,.feature-head .violet,.feature-head .blue{background:#18304b;color:#91c2ff}
+.folder-pills b{background:#111a25;border-color:#ffffff17;color:#dce8f8}
+.folder-pills .green{color:#91c2ff}
+.vault{background:#0d141d;border-color:#4b91ff45}
+.vault i{color:#91c2ff;border-color:#4b91ff80}
+.vault small{color:#9fc5ff}
+.api{background:#080e16;border-color:#ffffff17}
+.download-section{
+  background:
+    radial-gradient(ellipse at 82% 45%,#183a6b55,transparent 38%),
+    linear-gradient(110deg,#111a25,#0d141d 70%);
+  border-color:#4b91ff40;
+}
+.orbit{border-color:#4b91ff55}
+.core{background:#0d141d;color:#4b91ff;border-color:#4b91ff;box-shadow:0 0 80px #4b91ff23,inset 0 0 35px #4b91ff12}
+.steps,.steps>div,.footer{border-color:#ffffff17}
+.footer .brand,.footer>a:last-child{color:#f1f4ef}
+.file .txt,.file .png,.file .zip{background:#18304b;color:#91c2ff}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
