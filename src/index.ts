@@ -50,7 +50,7 @@ function requireVault(req: Request, res: Response): boolean {
 }
 
 app.get('/', (_req, res) => {
-  res.type('html').send(String.raw\`<!doctype html>
+  res.type('html').send(String.raw`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -140,7 +140,7 @@ main{max-width:1236px;margin:auto;padding:0 22px}.hero{padding:78px 20px 54px;di
  $('copy-example').addEventListener('click',()=>navigator.clipboard.writeText($('example').textContent).then(()=>{$('copy-example').textContent='Copied!';setTimeout(()=>$('copy-example').textContent='Copy example',1300)}));
 })();
 </script>
-</body></html>\`);
+</body></html>`);
 });
 
 app.get('/health', (_req, res) => res.json({ status: 'online', service: 'NexVault API' }));
