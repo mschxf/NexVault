@@ -50,52 +50,97 @@ function requireVault(req: Request, res: Response): boolean {
 }
 
 app.get('/', (_req, res) => {
-  res.type('html').send(`<!doctype html>
+  res.type('html').send(String.raw\`<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080d18">
-  <meta name="description" content="NexVault API service information and status.">
-  <title>NexVault API</title>
-  <style>
-    :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#080d18;color:#f7f9fc}
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#12366a 0,transparent 48%),#080d18;display:grid;place-items:center;padding:28px}
-    main{width:min(680px,100%);border:1px solid #1e3352;border-radius:24px;background:rgba(12,20,35,.94);padding:clamp(28px,6vw,52px);box-shadow:0 28px 90px #0008}
-    .brand{display:flex;align-items:center;gap:12px;font-weight:750;letter-spacing:.02em;font-size:19px}
-    .mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#3297ff,#1455c0);display:grid;place-items:center;font-weight:850;color:white;box-shadow:0 8px 24px #1673df55}
-    .eyebrow{margin:44px 0 12px;color:#65aaff;text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:800}
-    h1{font-size:clamp(36px,7vw,54px);line-height:1.05;letter-spacing:-.045em;margin:0}
-    .intro{color:#aab8cc;font-size:16px;line-height:1.7;max-width:510px;margin:18px 0 30px}
-    .status{display:flex;align-items:center;gap:10px;padding:14px 16px;border:1px solid #244b42;background:#10251f;border-radius:12px;color:#c8f5df;font-size:14px}
-    .dot{width:9px;height:9px;border-radius:50%;background:#35d391;box-shadow:0 0 14px #35d391}
-    .links{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
-    a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px;padding:12px 16px;font-size:14px;font-weight:700}
-    .primary{background:#247be5;color:white}.secondary{border:1px solid #30435f;color:#dce8f8}
-    footer{margin-top:38px;padding-top:20px;border-top:1px solid #1d2a3e;color:#71839d;font-size:12px}
-    code{color:#9fcaff}
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080a0c"><meta name="description" content="NexVault Developer Portal — API documentation, tools, and service status.">
+<title>NexVault API — Developer Portal</title>
+<link rel="icon" href="https://nexvault.cc/assets/nexvault-mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#080a0c;--panel:#111a25;--panel2:#0d141d;--text:#f1f4ef;--muted:#929c95;--line:#ffffff17;--blue:#4b91ff;--mono:'DM Mono',monospace;font-family:Manrope,sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px}body{margin:0;background:var(--bg);color:var(--text);min-height:100vh}body:before{content:"";position:fixed;inset:0 0 auto;height:700px;z-index:-1;background:radial-gradient(ellipse at 78% 5%,#183a6b55,transparent 48%),radial-gradient(ellipse at 10% 35%,#122c4b35,transparent 42%)}
+a{color:inherit;text-decoration:none}.grain{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:.025;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.topbar{height:76px;max-width:1320px;margin:auto;padding:0 42px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:800;letter-spacing:2px}.brand img{width:30px;height:30px}.acid{color:var(--blue)}nav{display:flex;gap:34px;align-items:center;color:#aab3ad;font-size:11px;font-weight:700}nav a:hover,.footer a:hover{color:var(--blue)}.nav-cta{padding:12px 17px;background:var(--blue);color:#07111f;border-radius:5px}
+main{max-width:1236px;margin:auto;padding:0 22px}.hero{padding:78px 20px 54px;display:grid;grid-template-columns:1fr auto;align-items:end;gap:30px}.eyebrow{display:flex;align-items:center;gap:10px;color:#aeb9b0;font:9px var(--mono);letter-spacing:1.6px}.eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--blue);box-shadow:0 0 13px #4b91ff80}.hero h1{font-size:clamp(48px,6vw,76px);line-height:1.02;letter-spacing:-4px;margin:22px 0 17px}.hero h1 em{font-style:normal;color:var(--blue)}.hero p{max-width:620px;color:var(--muted);font-size:13px;line-height:1.9;margin:0}.hero-meta{font:9px var(--mono);letter-spacing:1px;color:#7f8a81;text-align:right;line-height:2}
+.statusbar{margin:0 20px 54px;padding:17px 19px;display:flex;align-items:center;justify-content:space-between;gap:20px;background:#101b27;border:1px solid #4b91ff30;border-radius:5px}.statusleft{display:flex;align-items:center;gap:12px}.pulse{width:8px;height:8px;background:#61d69a;border-radius:50%;box-shadow:0 0 13px #61d69a80}.statusleft b{font-size:11px}.statusleft small{display:block;color:var(--muted);font-size:9px;margin-top:3px}.base{font:10px var(--mono);color:#9fc5ff}
+.section{padding:0 20px 74px}.sectionhead{display:flex;justify-content:space-between;align-items:end;margin-bottom:24px}.kicker{font:9px var(--mono);letter-spacing:1.5px;color:var(--blue)}h2{font-size:30px;letter-spacing:-1.5px;margin:9px 0 0}.sub{font-size:11px;color:var(--muted);max-width:450px;line-height:1.8}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.tile{padding:21px;background:linear-gradient(145deg,#151e2a,#0e141c);border:1px solid var(--line);border-radius:5px;min-height:145px}.tile small{font:9px var(--mono);color:var(--blue)}.tile h3{font-size:15px;margin:15px 0 7px}.tile p{font-size:10px;line-height:1.8;color:var(--muted);margin:0}
+.playground{display:grid;grid-template-columns: .82fr 1.18fr;gap:14px}.panel{background:linear-gradient(145deg,#131d2a,#0d141d);border:1px solid var(--line);border-radius:5px;overflow:hidden}.panel-title{padding:17px 19px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}.panel-title b{font-size:12px}.panel-title span{font:8px var(--mono);letter-spacing:1px;color:var(--blue)}.controls{padding:19px;display:grid;gap:13px}.field label{display:block;color:#aab5ad;font:9px var(--mono);letter-spacing:.8px;margin-bottom:7px}.field input,.field select,.field textarea{width:100%;background:#080e16;color:#eaf1f8;border:1px solid #ffffff20;border-radius:4px;padding:11px;font:11px var(--mono);outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue)}.field textarea{min-height:94px;resize:vertical}.hint{font-size:9px;color:#78877d;line-height:1.6;margin-top:6px}.run{width:100%;border:0;border-radius:4px;padding:13px;background:var(--blue);color:#07111f;font:800 10px Manrope;cursor:pointer}.run:hover{background:#78adff}.run:disabled{opacity:.55;cursor:wait}.response{min-height:320px;background:#080e16;padding:17px}.response-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font:9px var(--mono);color:#8b9a91}.response pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b9d6ff;font:10px/1.8 var(--mono);margin:0}.empty{color:#718078;font-size:11px;line-height:1.8}
+.endpoint-list{display:grid;gap:8px}.endpoint{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);background:#101720;border-radius:4px}.method{width:48px;text-align:center;padding:5px 4px;border-radius:3px;font:9px var(--mono);font-weight:500;background:#18304b;color:#91c2ff}.method.post{background:#3a2d16;color:#f1c77e}.method.put{background:#25351d;color:#a9d48b}.endpoint code{font:10px var(--mono);color:#dce8f8}.endpoint small{margin-left:auto;color:#819087;font-size:9px}
+.codebox{background:#080e16;border:1px solid var(--line);border-radius:4px;padding:16px;overflow:auto}.codebox pre{font:10px/1.8 var(--mono);color:#b9d6ff;margin:0;white-space:pre-wrap}.copy{border:1px solid #ffffff24;background:#141f2d;color:#cbd8e8;border-radius:3px;padding:8px 10px;font:9px var(--mono);cursor:pointer}.copy:hover{border-color:var(--blue)}
+.footer{max-width:1236px;margin:0 auto;padding:28px 42px 36px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:18px;color:#77827c;font:8px var(--mono);letter-spacing:.7px}.footer .brand{color:#f1f4ef;font:800 13px Manrope}
+@media(max-width:800px){.topbar{padding:0 20px}nav{gap:14px}.hero{grid-template-columns:1fr;padding-top:55px}.hero-meta{text-align:left}.grid{grid-template-columns:1fr}.playground{grid-template-columns:1fr}.sectionhead{display:block}.sub{margin-top:12px}.statusbar{align-items:flex-start;flex-direction:column}.footer{padding:25px 20px;flex-wrap:wrap}}
+@media(max-width:520px){nav a:not(.nav-cta){display:none}.hero h1{letter-spacing:-2px}.topbar{height:66px}.section{padding-left:8px;padding-right:8px}.hero{padding-left:8px;padding-right:8px}.statusbar{margin-left:8px;margin-right:8px}.footer{padding-left:10px;padding-right:10px}}
+</style>
 </head>
-<body>
-  <main>
-    <div class="brand"><div class="mark">N</div><span>NexVault</span></div>
-    <p class="eyebrow">Developer service</p>
-    <h1>NexVault API</h1>
-    <p class="intro">The secure API powering NexVault file storage, sharing, and account services.</p>
-    <div class="status"><span class="dot"></span><span id="status">Checking API status…</span></div>
-    <div class="links">
-      <a class="primary" href="https://nexvault.cc">Visit NexVault</a>
-      <a class="secondary" href="/health">Health endpoint</a>
-    </div>
-    <footer>Base URL: <code>https://api.nexvault.cc</code></footer>
-  </main>
-  <script>
-    fetch('/health').then(r=>{if(!r.ok)throw new Error('offline');return r.json()})
-      .then(data=>{document.getElementById('status').textContent=data.service+' is online';})
-      .catch(()=>{document.getElementById('status').textContent='API status unavailable';document.querySelector('.status').style.borderColor='#704040';document.querySelector('.status').style.background='#2b171b';document.querySelector('.dot').style.background='#ef7777';});
-  </script>
-</body>
-</html>`);
+<body><div class="grain"></div>
+<header class="topbar"><a class="brand" href="https://nexvault.cc"><img src="https://nexvault.cc/assets/nexvault-mark.svg" alt=""><span>NEXVAULT<span class="acid">.</span></span></a><nav><a href="#platform">Platform</a><a href="#endpoints">Endpoints</a><a href="#playground">API playground</a><a class="nav-cta" href="https://nexvault.cc">Open NexVault ↗</a></nav></header>
+<main>
+<section class="hero"><div><div class="eyebrow"><i></i> NEXVAULT / DEVELOPER PLATFORM</div><h1>Build with<br><em>your files.</em></h1><p>Connect your apps and workflows to NexVault. Explore the API, test requests, and integrate secure file storage into your projects.</p></div><div class="hero-meta">API VERSION　V1<br>BASE URL　api.nexvault.cc</div></section>
+<div class="statusbar"><div class="statusleft"><i class="pulse" id="pulse"></i><div><b id="status">Checking service status…</b><small id="status-detail">Connecting to NexVault API</small></div></div><div class="base">https://api.nexvault.cc</div></div>
+<section class="section" id="platform"><div class="sectionhead"><div><div class="kicker">01 / THE PLATFORM</div><h2>One API. Your whole workspace.</h2></div><p class="sub">Use a NexVault API key to securely access the resources your key is allowed to reach. Keys can be restricted by permissions and selected files or folders.</p></div><div class="grid">
+<article class="tile"><small>01 — STORAGE</small><h3>Files & uploads</h3><p>List files, create upload sessions, send file content, and download stored files.</p></article>
+<article class="tile"><small>02 — ORGANIZATION</small><h3>Folders</h3><p>List folders, create folders, and organize uploaded files into your workspace.</p></article>
+<article class="tile"><small>03 — SHARING</small><h3>Share links</h3><p>Create, review, and revoke share links for files in your account.</p></article>
+</div></section>
+<section class="section" id="endpoints"><div class="sectionhead"><div><div class="kicker">02 / API REFERENCE</div><h2>Core endpoints.</h2></div><p class="sub">All API routes use the /api/v1 prefix. Authenticated requests use an Authorization: Bearer header.</p></div><div class="endpoint-list">
+<div class="endpoint"><span class="method">GET</span><code>/health</code><small>Service status · public</small></div>
+<div class="endpoint"><span class="method">GET</span><code>/api/v1/account</code><small>Current account · auth</small></div>
+<div class="endpoint"><span class="method">GET</span><code>/api/v1/files</code><small>List accessible files · files:read</small></div>
+<div class="endpoint"><span class="method">POST</span><code>/api/v1/uploads</code><small>Create upload session · files:write</small></div>
+<div class="endpoint"><span class="method">PUT</span><code>/api/v1/files/:id/content</code><small>Upload raw file bytes · files:write</small></div>
+<div class="endpoint"><span class="method">GET</span><code>/api/v1/files/:id/download</code><small>Download a file · files:read</small></div>
+<div class="endpoint"><span class="method">GET</span><code>/api/v1/folders</code><small>List folders · auth</small></div>
+<div class="endpoint"><span class="method post">POST</span><code>/api/v1/folders</code><small>Create folder · files:write</small></div>
+<div class="endpoint"><span class="method">GET</span><code>/api/v1/shares</code><small>List share links · auth</small></div>
+</div></section>
+<section class="section" id="playground"><div class="sectionhead"><div><div class="kicker">03 / INTERACTIVE TOOLS</div><h2>Try an API request.</h2></div><p class="sub">Send a real request to the live API. Start with the public health check, or add an API key to test authenticated read endpoints.</p></div>
+<div class="playground"><div class="panel"><div class="panel-title"><b>Request builder</b><span>LIVE REQUEST</span></div><div class="controls">
+<div class="field"><label for="endpoint">ENDPOINT</label><select id="endpoint"><option value="health">GET　/health — Public status</option><option value="account">GET　/api/v1/account — Account</option><option value="files">GET　/api/v1/files — List files</option><option value="folders">GET　/api/v1/folders — List folders</option><option value="shares">GET　/api/v1/shares — List shares</option><option value="create-folder">POST　/api/v1/folders — Create folder</option></select></div>
+<div class="field"><label for="token">API KEY</label><input id="token" type="password" placeholder="nv_… (optional for /health)" autocomplete="off"><div class="hint">Your key stays in this browser tab and is sent only to api.nexvault.cc. Never paste a key on a device you do not trust.</div></div>
+<div class="field" id="body-field" hidden><label for="request-body">JSON BODY</label><textarea id="request-body">{ "name": "My new folder" }</textarea></div>
+<button class="run" id="send">Send request ↗</button>
+<div class="hint">The playground does not store your API key. Avoid testing destructive operations here.</div>
+</div></div>
+<div class="panel"><div class="panel-title"><b>Response</b><span id="response-status">WAITING FOR REQUEST</span></div><div class="response"><div class="response-top"><span id="response-time">No request sent</span><button class="copy" id="copy-response" type="button">Copy response</button></div><pre id="response">Choose an endpoint and select “Send request”.\n\nTip: /health works without an API key.</pre></div></div></div>
+</section>
+<section class="section"><div class="sectionhead"><div><div class="kicker">04 / QUICK START</div><h2>Make your first request.</h2></div><button class="copy" id="copy-example" type="button">Copy example</button></div><div class="codebox"><pre id="example">curl https://api.nexvault.cc/api/v1/files \\
+  -H "Authorization: Bearer YOUR_NEXVAULT_API_KEY"</pre></div><p class="sub" style="margin-top:14px">Create and manage API keys from NexVault's desktop app. Give each key only the permissions and file/folder access it needs.</p></section>
+</main>
+<footer class="footer"><a class="brand" href="https://nexvault.cc">NEXVAULT<span class="acid">.</span></a><span>© <span id="year"></span> NEXVAULT · DEVELOPER PLATFORM</span><a href="https://nexvault.cc">BACK TO NEXVAULT ↑</a></footer>
+<script>
+(function(){
+ const base='https://api.nexvault.cc';
+ const $=id=>document.getElementById(id);
+ $('year').textContent=new Date().getFullYear();
+ fetch('/health').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(d=>{$('status').textContent='All systems operational';$('status-detail').textContent=d.service+' · '+d.status}).catch(()=>{$('status').textContent='Status unavailable';$('status-detail').textContent='Could not reach the health endpoint';$('pulse').style.background='#e87979'});
+ const routes={health:{method:'GET',path:'/health',auth:false},account:{method:'GET',path:'/api/v1/account',auth:true},files:{method:'GET',path:'/api/v1/files',auth:true},folders:{method:'GET',path:'/api/v1/folders',auth:true},shares:{method:'GET',path:'/api/v1/shares',auth:true},'create-folder':{method:'POST',path:'/api/v1/folders',auth:true,body:true}};
+ $('endpoint').addEventListener('change',()=>{$('body-field').hidden=!routes[$('endpoint').value].body});
+ $('send').addEventListener('click',async()=>{
+  const route=routes[$('endpoint').value],token=$('token').value.trim(),headers={};
+  if(route.auth&&!token){$('response-status').textContent='API KEY REQUIRED';$('response').textContent='Enter a NexVault API key to call this authenticated endpoint.';return}
+  if(token)headers.Authorization='Bearer '+token;
+  let body;
+  if(route.body){try{body=JSON.parse($('request-body').value);headers['Content-Type']='application/json'}catch(e){$('response-status').textContent='INVALID JSON';$('response').textContent=e.message;return}}
+  $('send').disabled=true;$('send').textContent='Sending…';$('response-status').textContent='REQUEST IN PROGRESS';$('response').textContent='Waiting for API response…';
+  const started=performance.now();
+  try{
+   const result=await fetch(base+route.path,{method:route.method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});
+   const text=await result.text();let pretty=text;try{pretty=JSON.stringify(JSON.parse(text),null,2)}catch(e){}
+   $('response-status').textContent=result.status+' '+result.statusText;
+   $('response-time').textContent=Math.round(performance.now()-started)+' ms · '+route.method+' '+route.path;
+   $('response').textContent=pretty||'(empty response)';
+  }catch(e){$('response-status').textContent='REQUEST FAILED';$('response-time').textContent='Network or CORS error';$('response').textContent=e.message+'\\n\\nCheck your connection and confirm the API is online.'}
+  finally{$('send').disabled=false;$('send').textContent='Send request ↗'}
+ });
+ $('copy-response').addEventListener('click',()=>navigator.clipboard.writeText($('response').textContent).then(()=>{$('copy-response').textContent='Copied!';setTimeout(()=>$('copy-response').textContent='Copy response',1300)}));
+ $('copy-example').addEventListener('click',()=>navigator.clipboard.writeText($('example').textContent).then(()=>{$('copy-example').textContent='Copied!';setTimeout(()=>$('copy-example').textContent='Copy example',1300)}));
+})();
+</script>
+</body></html>\`);
 });
 
 app.get('/health', (_req, res) => res.json({ status: 'online', service: 'NexVault API' }));
