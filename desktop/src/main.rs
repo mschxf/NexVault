@@ -3,7 +3,7 @@
 use eframe::egui;
 use reqwest::blocking::Client;
 use serde::Deserialize;
-use std::{fs, io::{self, Read}, path::PathBuf, sync::{Arc, atomic::{AtomicBool, Ordering}, mpsc::{self, Receiver, Sender}}, thread, time::Duration};
+use std::{fs, io::{self, Read}, path::PathBuf, sync::{Arc, atomic::{AtomicBool, Ordering}, mpsc::{self, Receiver, Sender, TryRecvError}}, thread, time::Duration};
 
 const API_BASE: &str = "https://nexvault-mu5r.onrender.com";
 const FIREBASE_API_KEY: &str = "AIzaSyCVsO9OcmEdr7ZwxUvUfie1TMotLMT08f0";
