@@ -12,20 +12,50 @@
   };
 
   button.addEventListener("click", async () => {
-    const fileId = config.installerFileId || "";
+    let fileId = config.installerFileId || "";
     const key = config.publicDownloadKey || "";
     const apiBase = (config.apiBase || "").replace(/\/$/, "");
+    const installerName = config.installerName || "NexVault-Setup.exe";
 
-    if (!fileId || fileId.includes("PASTE_") || !key || key.includes("PASTE_")) {
+    if (fileId.includes("PASTE_")) fileId = "";
+    if (!key || key.includes("PASTE_") || !apiBase) {
       setMessage("The installer download is being configured. Please check back soon.");
       return;
     }
 
     button.disabled = true;
     label.textContent = "Connecting to NexVault…";
-    setMessage("Preparing your secure download…");
+    setMessage("Finding the Windows installer…");
 
     try {
+      // If no file ID is configured, find the installer by its exact filename.
+      // The public API key should be scoped to this installer only.
+      if (!fileId) {
+        const listResponse = await fetch(`${apiBase}/api/v1/files`, {
+          method: "GET",
+          headers: { Authorization: `Bearer ${key}` },
+          cache: "no-store"
+        });
+        if (!listResponse.ok) {
+          if (listResponse.status === 401 || listResponse.status === 403) {
+            throw new Error("The installer download key is invalid or does not have access to the installer.");
+          }
+          throw new Error(`Could not find the installer (HTTP ${listResponse.status}).`);
+        }
+        const data = await listResponse.json();
+        const files = Array.isArray(data.files) ? data.files : [];
+        const installer = files.find(file =>
+          typeof file.name === "string" &&
+          file.name.toLowerCase() === installerName.toLowerCase()
+        );
+        if (!installer || !installer.id) {
+          throw new Error(`The file "${installerName}" was not found. Make sure it is uploaded to NexVault and the API key is scoped to it.`);
+        }
+        fileId = installer.id;
+      }
+
+      label.textContent = "Preparing download…";
+      setMessage("Preparing your secure download…");
       const response = await fetch(
         `${apiBase}/api/v1/files/${encodeURIComponent(fileId)}/download`,
         {
@@ -37,7 +67,7 @@
 
       if (!response.ok) {
         if (response.status === 401 || response.status === 403 || response.status === 404) {
-          throw new Error("The installer is not available right now. Please try again later.");
+          throw new Error("The installer is not available right now. Check that the API key is scoped to the Windows installer.");
         }
         throw new Error(`Download failed (HTTP ${response.status}). Please try again.`);
       }
@@ -48,7 +78,7 @@
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = config.installerName || "NexVault-Setup.exe";
+      link.download = installerName;
       document.body.appendChild(link);
       link.click();
       link.remove();
