@@ -1,0 +1,192 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+
+const config = window.NEXVAULT_CONFIG || {};
+const firebaseConfig = config.firebase || {};
+const apiBase = (config.apiBase || "https://api.nexvault.cc").replace(/\/$/, "");
+const $ = id => document.getElementById(id);
+let auth, currentUser, folders = [], files = [], currentFolder = "", creatingAccount = false;
+
+function message(id, text, error = false) {
+  const el = $(id); el.textContent = text; el.classList.toggle("error", error);
+}
+function friendlyError(error) {
+  const code = error?.code || "";
+  const map = {
+    "auth/invalid-credential":"Email or password is incorrect.",
+    "auth/email-already-in-use":"An account already exists with that email.",
+    "auth/weak-password":"Choose a password with at least 6 characters.",
+    "auth/invalid-email":"Enter a valid email address.",
+    "auth/too-many-requests":"Too many attempts. Please wait and try again.",
+    "auth/network-request-failed":"Network error. Check your connection."
+  };
+  return map[code] || error?.message || "Something went wrong.";
+}
+async function api(path, options = {}) {
+  const token = await currentUser.getIdToken();
+  const headers = new Headers(options.headers || {});
+  headers.set("Authorization", "Bearer " + token);
+  if (options.json !== undefined) headers.set("Content-Type", "application/json");
+  const response = await fetch(apiBase + path, {
+    method: options.method || "GET", headers,
+    body: options.json !== undefined ? JSON.stringify(options.json) : options.body,
+    cache: "no-store"
+  });
+  if (!response.ok) {
+    let detail = "Request failed (HTTP " + response.status + ")";
+    try { const data = await response.json(); if (data.error) detail = data.error; } catch {}
+    throw new Error(detail);
+  }
+  const type = response.headers.get("content-type") || "";
+  return type.includes("application/json") ? response.json() : response;
+}
+function formatSize(value) {
+  let n = Number(value) || 0; if (n < 1024) return n + " B";
+  const units = ["KB","MB","GB","TB"]; let i = -1;
+  do { n /= 1024; i++; } while (n >= 1024 && i < units.length - 1);
+  return n.toFixed(n >= 10 ? 1 : 2) + " " + units[i];
+}
+function formatDate(value) {
+  const n = Number(value); return Number.isFinite(n) ? new Date(n).toLocaleDateString() : "—";
+}
+function currentFolderName() {
+  return folders.find(f => f.id === currentFolder)?.name || "My Drive";
+}
+function render() {
+  const query = $("file-search").value.trim().toLowerCase();
+  const children = folders.filter(f => (f.parent_id || "") === currentFolder && f.name.toLowerCase().includes(query));
+  const visibleFiles = files.filter(f => (f.folder_id || "") === currentFolder && f.name.toLowerCase().includes(query));
+  $("folder-count").textContent = children.length;
+  $("file-count").textContent = visibleFiles.length;
+  $("folder-grid").replaceChildren();
+  for (const folder of children) {
+    const card = document.createElement("button"); card.className = "folder-card"; card.type = "button";
+    const icon = document.createElement("span"); icon.className = "folder-symbol"; icon.textContent = "▰";
+    const name = document.createElement("span"); name.textContent = folder.name;
+    card.append(icon, name); card.addEventListener("click", () => { currentFolder = folder.id; render(); });
+    $("folder-grid").append(card);
+  }
+  $("file-list").replaceChildren();
+  for (const file of visibleFiles) {
+    if (!file.uploaded) continue;
+    const tr = document.createElement("tr");
+    const name = document.createElement("td"); name.className = "file-name"; name.textContent = file.name;
+    const size = document.createElement("td"); size.textContent = formatSize(file.size);
+    const date = document.createElement("td"); date.textContent = formatDate(file.created_at);
+    const actions = document.createElement("td"); actions.className = "file-actions";
+    const download = document.createElement("button"); download.textContent = "Download";
+    download.addEventListener("click", () => downloadFile(file));
+    const move = document.createElement("button"); move.textContent = "Move";
+    move.addEventListener("click", () => moveFile(file));
+    const remove = document.createElement("button"); remove.textContent = "Delete";
+    remove.addEventListener("click", () => deleteFile(file));
+    actions.append(download, move, remove); tr.append(name, size, date, actions); $("file-list").append(tr);
+  }
+  $("empty-state").hidden = children.length > 0 || visibleFiles.some(f => f.uploaded);
+  const crumbs = $("breadcrumbs"); crumbs.replaceChildren();
+  const root = document.createElement("button"); root.textContent = "My Drive"; root.addEventListener("click", () => { currentFolder = ""; render(); }); crumbs.append(root);
+  if (currentFolder) {
+    const chain = []; let node = folders.find(f => f.id === currentFolder);
+    while (node) { chain.unshift(node); node = folders.find(f => f.id === node.parent_id); }
+    for (const folder of chain) {
+      const sep = document.createElement("span"); sep.textContent = "/"; sep.style.color = "var(--subtle)";
+      const crumb = document.createElement("button"); crumb.textContent = folder.name;
+      crumb.addEventListener("click", () => { currentFolder = folder.id; render(); }); crumbs.append(sep, crumb);
+    }
+  }
+}
+async function loadDrive() {
+  message("workspace-message", "Loading your files…");
+  const [f, d] = await Promise.all([api("/api/v1/folders"), api("/api/v1/files")]);
+  folders = Array.isArray(f.folders) ? f.folders : [];
+  files = Array.isArray(d.files) ? d.files : [];
+  if (currentFolder && !folders.some(f => f.id === currentFolder)) currentFolder = "";
+  render(); message("workspace-message", "");
+}
+async function downloadFile(file) {
+  try {
+    const response = await api("/api/v1/files/" + encodeURIComponent(file.id) + "/download");
+    const blob = await response.blob(); const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { message("workspace-message", e.message, true); }
+}
+async function uploadFiles(fileList) {
+  const selected = Array.from(fileList || []); if (!selected.length) return;
+  $("upload-progress").hidden = false;
+  for (let i = 0; i < selected.length; i++) {
+    const file = selected[i];
+    try {
+      $("upload-progress-label").textContent = "Uploading " + file.name + " (" + (i + 1) + "/" + selected.length + ")";
+      $("upload-progress-bar").value = i / selected.length * 100;
+      const created = await api("/api/v1/uploads", {method:"POST", json:{
+        name:file.name, size:file.size, content_type:file.type || "application/octet-stream",
+        folder_id:currentFolder || null, is_public:false
+      }});
+      await api(created.upload_endpoint, {method:"PUT", headers:{"Content-Type":file.type || "application/octet-stream"}, body:file});
+    } catch (e) { message("workspace-message", "Could not upload " + file.name + ": " + e.message, true); }
+  }
+  $("upload-progress-bar").value = 100; $("file-picker").value = "";
+  await loadDrive(); $("upload-progress").hidden = true;
+}
+async function createFolder() {
+  const name = window.prompt("Folder name");
+  if (!name || !name.trim()) return;
+  try { await api("/api/v1/folders", {method:"POST", json:{name:name.trim(), parent_id:currentFolder || null}}); await loadDrive(); }
+  catch(e) { message("workspace-message", e.message, true); }
+}
+async function moveFile(file) {
+  const choices = ["My Drive (root)", ...folders.map(f => f.name + " — " + f.id)];
+  const selected = window.prompt("Enter a folder ID to move this file into, or leave blank for My Drive.\n\nAvailable folders:\n" + choices.join("\n"));
+  if (selected === null) return;
+  const folderId = selected.trim() || null;
+  if (folderId && !folders.some(f => f.id === folderId)) { message("workspace-message", "That folder ID was not found. Copy the ID from the folder list.", true); return; }
+  try { await api("/api/v1/files/" + encodeURIComponent(file.id) + "/folder", {method:"PATCH", json:{folder_id:folderId}}); await loadDrive(); }
+  catch(e) { message("workspace-message", e.message, true); }
+}
+async function deleteFile(file) {
+  if (!window.confirm('Permanently delete "' + file.name + '"? This cannot be undone.')) return;
+  try { await api("/api/v1/files/" + encodeURIComponent(file.id), {method:"DELETE", json:{confirm:"DELETE FILE"}}); await loadDrive(); }
+  catch(e) { message("workspace-message", e.message, true); }
+}
+$("auth-form").addEventListener("submit", async event => {
+  event.preventDefault(); const button = $("auth-submit"); button.disabled = true;
+  message("auth-message", creatingAccount ? "Creating account…" : "Signing in…");
+  try {
+    const email = $("auth-email").value.trim(), password = $("auth-password").value;
+    if (creatingAccount) await createUserWithEmailAndPassword(auth, email, password);
+    else await signInWithEmailAndPassword(auth, email, password);
+  } catch(e) { message("auth-message", friendlyError(e), true); }
+  finally { button.disabled = false; }
+});
+$("auth-toggle").addEventListener("click", () => {
+  creatingAccount = !creatingAccount;
+  $("auth-title").textContent = creatingAccount ? "Create your NexVault account" : "Sign in to NexVault";
+  $("auth-submit").textContent = creatingAccount ? "Create account" : "Sign in";
+  $("auth-toggle").textContent = creatingAccount ? "Already have an account? Sign in" : "Create an account";
+  $("auth-password").autocomplete = creatingAccount ? "new-password" : "current-password";
+  message("auth-message", "");
+});
+$("sign-out").addEventListener("click", () => signOut(auth));
+$("new-folder").addEventListener("click", createFolder);
+$("file-picker").addEventListener("change", e => uploadFiles(e.target.files));
+$("file-search").addEventListener("input", render);
+
+if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.projectId) {
+  $("auth-view").hidden = false;
+  $("auth-form").hidden = true; $("auth-toggle").hidden = true;
+  message("auth-message", "Web sign-in needs the Firebase Web App configuration added to website/config.js. The workspace is ready; add the config to enable account access.", true);
+} else {
+  try {
+    const app = initializeApp(firebaseConfig); auth = getAuth(app);
+    onAuthStateChanged(auth, async user => {
+      currentUser = user;
+      $("auth-view").hidden = !!user; $("drive-view").hidden = !user; $("sign-out").hidden = !user;
+      $("account-email").textContent = user?.email || "";
+      if (user) {
+        try { await loadDrive(); }
+        catch(e) { message("workspace-message", e.message + " If this is a CORS error, add https://nexvault.cc to the Render CORS_ORIGIN setting.", true); }
+      } else { folders = []; files = []; currentFolder = ""; }
+    });
+  } catch(e) { message("auth-message", "Firebase setup error: " + friendlyError(e), true); }
+}
