@@ -54,7 +54,7 @@ app.get('/', (_req, res) => {
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080a0c"><meta name="description" content="NexVault Developer Portal — API documentation, tools, and service status.">
+<meta name="theme-color" content="#080a0c"><meta name="description" content="NexVault API documentation and request tester.">
 <title>NexVault API — Developer Portal</title>
 <link rel="icon" href="https://nexvault.cc/assets/nexvault-mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -80,14 +80,14 @@ main{max-width:1128px;margin:auto;padding:0 24px}.hero{padding:66px 12px 42px;di
 <body><div class="grain"></div>
 <header class="topbar"><a class="brand" href="https://nexvault.cc"><img src="https://nexvault.cc/assets/nexvault-mark.svg" alt=""><span>NEXVAULT<span class="acid">.</span></span></a><nav><a href="#platform">Platform</a><a href="#endpoints">Endpoints</a><a href="#playground">API playground</a><a class="nav-cta" href="https://nexvault.cc">Open NexVault ↗</a></nav></header>
 <main>
-<section class="hero"><div><div class="eyebrow"><i></i> NEXVAULT / DEVELOPER PLATFORM</div><h1>Build with<br><em>your files.</em></h1><p>Connect your apps and workflows to NexVault. Explore the API, test requests, and integrate secure file storage into your projects.</p></div><div class="hero-meta">API VERSION　V1<br>BASE URL　api.nexvault.cc</div></section>
+<section class="hero"><div><div class="eyebrow"><i></i> NEXVAULT API</div><h1>NexVault<br><em>API.</em></h1><p>Use the NexVault API to list files, manage folders, and connect your own applications.</p></div><div class="hero-meta">API VERSION　V1<br>BASE URL　api.nexvault.cc</div></section>
 <div class="statusbar"><div class="statusleft"><i class="pulse" id="pulse"></i><div><b id="status">Checking service status…</b><small id="status-detail">Connecting to NexVault API</small></div></div><div class="base">https://api.nexvault.cc</div></div>
-<section class="section" id="platform"><div class="sectionhead"><div><div class="kicker">01 / THE PLATFORM</div><h2>One API. Your whole workspace.</h2></div><p class="sub">Use a NexVault API key to securely access the resources your key is allowed to reach. Keys can be restricted by permissions and selected files or folders.</p></div><div class="grid">
+<section class="section" id="platform"><div class="sectionhead"><div><div class="kicker">01 / THE PLATFORM</div><h2>Files, folders, and account access.</h2></div><p class="sub">API keys can be limited to read or write access and scoped to selected files or folders.</p></div><div class="grid">
 <article class="tile"><small>01 — STORAGE</small><h3>Files & uploads</h3><p>List files, create upload sessions, send file content, and download stored files.</p></article>
 <article class="tile"><small>02 — ORGANIZATION</small><h3>Folders</h3><p>List folders, create folders, and organize uploaded files into your workspace.</p></article>
 <article class="tile"><small>03 — SHARING</small><h3>Share links</h3><p>Create, review, and revoke share links for files in your account.</p></article>
 </div></section>
-<section class="section" id="endpoints"><div class="sectionhead"><div><div class="kicker">02 / API REFERENCE</div><h2>Core endpoints.</h2></div><p class="sub">All API routes use the /api/v1 prefix. Authenticated requests use an Authorization: Bearer header.</p></div><div class="endpoint-list">
+<section class="section" id="endpoints"><div class="sectionhead"><div><div class="kicker">02 / API REFERENCE</div><h2>Available endpoints.</h2></div><p class="sub">All API routes use the /api/v1 prefix. Authenticated requests use an Authorization: Bearer header.</p></div><div class="endpoint-list">
 <div class="endpoint"><span class="method">GET</span><code>/health</code><small>Service status · public</small></div>
 <div class="endpoint"><span class="method">GET</span><code>/api/v1/account</code><small>Current account · auth</small></div>
 <div class="endpoint"><span class="method">GET</span><code>/api/v1/files</code><small>List accessible files · files:read</small></div>
@@ -98,7 +98,7 @@ main{max-width:1128px;margin:auto;padding:0 24px}.hero{padding:66px 12px 42px;di
 <div class="endpoint"><span class="method post">POST</span><code>/api/v1/folders</code><small>Create folder · files:write</small></div>
 <div class="endpoint"><span class="method">GET</span><code>/api/v1/shares</code><small>List share links · auth</small></div>
 </div></section>
-<section class="section" id="playground"><div class="sectionhead"><div><div class="kicker">03 / INTERACTIVE TOOLS</div><h2>Try an API request.</h2></div><p class="sub">Send a real request to the live API. Start with the public health check, or add an API key to test authenticated read endpoints.</p></div>
+<section class="section" id="playground"><div class="sectionhead"><div><div class="kicker">03 / INTERACTIVE TOOLS</div><h2>Send a test request.</h2></div><p class="sub">Requests are sent to the live API. The health check is public; the other endpoints require an API key.</p></div>
 <div class="playground"><div class="panel"><div class="panel-title"><b>Request builder</b><span>LIVE REQUEST</span></div><div class="controls">
 <div class="field"><label for="endpoint">ENDPOINT</label><select id="endpoint"><option value="health">GET　/health — Public status</option><option value="account">GET　/api/v1/account — Account</option><option value="files">GET　/api/v1/files — List files</option><option value="folders">GET　/api/v1/folders — List folders</option><option value="shares">GET　/api/v1/shares — List shares</option><option value="create-folder">POST　/api/v1/folders — Create folder</option></select></div>
 <div class="field"><label for="token">API KEY</label><input id="token" type="password" placeholder="nv_… (optional for /health)" autocomplete="off"><div class="hint">Your key stays in this browser tab and is sent only to api.nexvault.cc. Never paste a key on a device you do not trust.</div></div>
@@ -108,8 +108,8 @@ main{max-width:1128px;margin:auto;padding:0 24px}.hero{padding:66px 12px 42px;di
 </div></div>
 <div class="panel"><div class="panel-title"><b>Response</b><span id="response-status">WAITING FOR REQUEST</span></div><div class="response"><div class="response-top"><span id="response-time">No request sent</span><button class="copy" id="copy-response" type="button">Copy response</button></div><pre id="response">Choose an endpoint and select “Send request”.\n\nTip: /health works without an API key.</pre></div></div></div>
 </section>
-<section class="section"><div class="sectionhead"><div><div class="kicker">04 / QUICK START</div><h2>Make your first request.</h2></div><button class="copy" id="copy-example" type="button">Copy example</button></div><div class="codebox"><pre id="example">curl https://api.nexvault.cc/api/v1/files \\
-  -H "Authorization: Bearer YOUR_NEXVAULT_API_KEY"</pre></div><p class="sub" style="margin-top:14px">Create and manage API keys from NexVault's desktop app. Give each key only the permissions and file/folder access it needs.</p></section>
+<section class="section"><div class="sectionhead"><div><div class="kicker">04 / QUICK START</div><h2>Example request.</h2></div><button class="copy" id="copy-example" type="button">Copy example</button></div><div class="codebox"><pre id="example">curl https://api.nexvault.cc/api/v1/files \\
+  -H "Authorization: Bearer YOUR_NEXVAULT_API_KEY"</pre></div><p class="sub" style="margin-top:14px">Create API keys in the NexVault app. Use only the permissions and file access required by your integration.</p></section>
 </main>
 <footer class="footer"><a class="brand" href="https://nexvault.cc">NEXVAULT<span class="acid">.</span></a><span>© <span id="year"></span> NEXVAULT · DEVELOPER PLATFORM</span><a href="https://nexvault.cc">BACK TO NEXVAULT ↑</a></footer>
 <script>
