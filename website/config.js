@@ -9,5 +9,11 @@ window.NEXVAULT_CONFIG = {
   apiBase: "https://nexvault-mu5r.onrender.com",
   installerFileId: "PASTE_INSTALLER_FILE_ID_HERE",
   publicDownloadKey: "nv_644660785b444d7eae12cad8aa5f476c3efcf46cff524ee299327cb226e28512",
-  installerName: "NexVault-Setup.exe"
+  installerName: "NexVault-Setup.exe",
+  // Add the Firebase Console Web App config here to enable browser sign-in.
+  firebase: {
+    apiKey: "",
+    authDomain: "",
+    projectId: ""
+  }
 };
