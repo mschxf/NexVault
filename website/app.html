@@ -19,7 +19,9 @@
     <p class="eyebrow">NEXVAULT / WEB WORKSPACE</p>
     <h1 id="auth-title">Sign in to NexVault</h1>
     <p class="auth-intro">Access your files from any browser. Your existing NexVault account works here.</p>
-    <button id="google-sign-in" class="google-sign-in" type="button"><span class="google-mark" aria-hidden="true">G</span> Continue with Google</button>\n    <div class="auth-divider"><span>or continue with email</span></div>\n    <form id="auth-form">
+    <button id="google-sign-in" class="google-sign-in" type="button"><span class="google-mark" aria-hidden="true">G</span> Continue with Google</button>
+    <div class="auth-divider"><span>or continue with email</span></div>
+    <form id="auth-form">
       <label>Email address<input id="auth-email" type="email" autocomplete="username" required></label>
       <label>Password<input id="auth-password" type="password" autocomplete="current-password" minlength="6" required></label>
       <label id="terms-accept" class="terms-accept" hidden><span><input id="terms-checkbox" type="checkbox"> I agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
@@ -41,5 +43,5 @@
     <section class="drive-section"><div class="drive-section-heading"><h2>Files</h2><span id="file-count">0</span></div><div class="file-table-wrap"><table class="file-table"><thead><tr><th>Name</th><th>Size</th><th>Added</th><th class="actions-heading">Actions</th></tr></thead><tbody id="file-list"></tbody></table></div><p id="empty-state" class="empty-state" hidden>No files in this folder yet. Upload a file to get started.</p></section>
   </section>
 </main>
-<script src="/config.js"></script><script type="module" src="/workspace.js"></script>
+<script src="/config.js?v=3"></script><script type="module" src="/workspace.js?v=3"></script>
 </body></html>
