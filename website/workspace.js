@@ -136,11 +136,14 @@ async function createFolder() {
   catch(e) { message("workspace-message", e.message, true); }
 }
 async function moveFile(file) {
-  const choices = ["My Drive (root)", ...folders.map(f => f.name + " — " + f.id)];
-  const selected = window.prompt("Enter a folder ID to move this file into, or leave blank for My Drive.\n\nAvailable folders:\n" + choices.join("\n"));
+  const choices = folders.map((folder, index) => (index + 1) + ". " + folder.name);
+  const selected = window.prompt("Enter the destination folder number, or 0 for My Drive:\n" + choices.join("\n"));
   if (selected === null) return;
-  const folderId = selected.trim() || null;
-  if (folderId && !folders.some(f => f.id === folderId)) { message("workspace-message", "That folder ID was not found. Copy the ID from the folder list.", true); return; }
+  const choice = selected.trim() ? Number(selected.trim()) : 0;
+  const folderId = choice === 0 ? null : folders[choice - 1]?.id;
+  if (!Number.isInteger(choice) || choice < 0 || (choice > 0 && !folderId)) {
+    message("workspace-message", "Choose a valid folder number.", true); return;
+  }
   try { await api("/api/v1/files/" + encodeURIComponent(file.id) + "/folder", {method:"PATCH", json:{folder_id:folderId}}); await loadDrive(); }
   catch(e) { message("workspace-message", e.message, true); }
 }
