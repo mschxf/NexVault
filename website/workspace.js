@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 const config = window.NEXVAULT_CONFIG || {};
 const firebaseConfig = config.firebase || {};
@@ -18,7 +18,11 @@ function friendlyError(error) {
     "auth/weak-password":"Choose a password with at least 6 characters.",
     "auth/invalid-email":"Enter a valid email address.",
     "auth/too-many-requests":"Too many attempts. Please wait and try again.",
-    "auth/network-request-failed":"Network error. Check your connection."
+    "auth/network-request-failed":"Network error. Check your connection.",
+    "auth/popup-closed-by-user":"Google sign-in was closed before finishing.",
+    "auth/popup-blocked":"Your browser blocked the Google sign-in window. Allow popups and try again.",
+    "auth/unauthorized-domain":"This website domain is not authorized in Firebase Authentication.",
+    "auth/operation-not-allowed":"Google sign-in is not enabled in Firebase Authentication."
   };
   return map[code] || error?.message || "Something went wrong.";
 }
@@ -152,7 +156,7 @@ async function deleteFile(file) {
   try { await api("/api/v1/files/" + encodeURIComponent(file.id), {method:"DELETE", json:{confirm:"DELETE FILE"}}); await loadDrive(); }
   catch(e) { message("workspace-message", e.message, true); }
 }
-$("auth-form").addEventListener("submit", async event => {
+$("google-sign-in").addEventListener("click", async () => {\n  const button = $("google-sign-in"); button.disabled = true;\n  message("auth-message", "Connecting to Google…");\n  try {\n    const provider = new GoogleAuthProvider();\n    provider.setCustomParameters({ prompt: "select_account" });\n    await signInWithPopup(auth, provider);\n  } catch(e) { message("auth-message", friendlyError(e), true); }\n  finally { button.disabled = false; }\n});\n\n$("auth-form").addEventListener("submit", async event => {
   event.preventDefault(); const button = $("auth-submit"); button.disabled = true;
   message("auth-message", creatingAccount ? "Creating account…" : "Signing in…");
   try {
