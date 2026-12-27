@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithRedirect, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 const config = window.NEXVAULT_CONFIG || {};
 const firebaseConfig = config.firebase || {};
@@ -157,14 +157,17 @@ async function deleteFile(file) {
   catch(e) { message("workspace-message", e.message, true); }
 }
 $("google-sign-in").addEventListener("click", async () => {
-  const button = $("google-sign-in"); button.disabled = true;
-  message("auth-message", "Connecting to Google…");
+  const button = $("google-sign-in");
+  button.disabled = true;
+  message("auth-message", "Redirecting to Google…");
   try {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
-    await signInWithPopup(auth, provider);
-  } catch(e) { message("auth-message", friendlyError(e), true); }
-  finally { button.disabled = false; }
+    await signInWithRedirect(auth, provider);
+  } catch (e) {
+    button.disabled = false;
+    message("auth-message", friendlyError(e), true);
+  }
 });
 
 $("auth-form").addEventListener("submit", async event => {
