@@ -13,7 +13,7 @@ window.NEXVAULT_CONFIG = {
   // Add the Firebase Console Web App config here to enable browser sign-in.
   firebase: {
     apiKey: "",
-    authDomain: "",
-    projectId: ""
+    authDomain: "nexvault-88765.firebaseapp.com",
+    projectId: "nexvault-88765"
   }
 };
