@@ -156,7 +156,18 @@ async function deleteFile(file) {
   try { await api("/api/v1/files/" + encodeURIComponent(file.id), {method:"DELETE", json:{confirm:"DELETE FILE"}}); await loadDrive(); }
   catch(e) { message("workspace-message", e.message, true); }
 }
-$("google-sign-in").addEventListener("click", async () => {\n  const button = $("google-sign-in"); button.disabled = true;\n  message("auth-message", "Connecting to Google…");\n  try {\n    const provider = new GoogleAuthProvider();\n    provider.setCustomParameters({ prompt: "select_account" });\n    await signInWithPopup(auth, provider);\n  } catch(e) { message("auth-message", friendlyError(e), true); }\n  finally { button.disabled = false; }\n});\n\n$("auth-form").addEventListener("submit", async event => {
+$("google-sign-in").addEventListener("click", async () => {
+  const button = $("google-sign-in"); button.disabled = true;
+  message("auth-message", "Connecting to Google…");
+  try {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    await signInWithPopup(auth, provider);
+  } catch(e) { message("auth-message", friendlyError(e), true); }
+  finally { button.disabled = false; }
+});
+
+$("auth-form").addEventListener("submit", async event => {
   event.preventDefault(); const button = $("auth-submit"); button.disabled = true;
   message("auth-message", creatingAccount ? "Creating account…" : "Signing in…");
   try {
