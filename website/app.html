@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#05080f"><meta name="description" content="Manage your NexVault files from your browser.">
+<title>NexVault — Web workspace</title>
+<link rel="icon" href="./assets/nexvault-mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./workspace.css">
+</head>
+<body class="workspace-page">
+<header class="topbar workspace-topbar">
+  <a class="brand" href="./index.html"><img src="./assets/nexvault-mark.svg" alt=""><span>NexVault</span></a>
+  <div class="workspace-account"><span id="account-email"></span><button id="sign-out" class="quiet-button" hidden>Sign out</button></div>
+</header>
+<main class="workspace-shell">
+  <section id="auth-view" class="auth-card">
+    <p class="eyebrow">NEXVAULT / WEB WORKSPACE</p>
+    <h1 id="auth-title">Sign in to NexVault</h1>
+    <p class="auth-intro">Access your files from any browser. Your existing NexVault account works here.</p>
+    <form id="auth-form">
+      <label>Email address<input id="auth-email" type="email" autocomplete="username" required></label>
+      <label>Password<input id="auth-password" type="password" autocomplete="current-password" minlength="6" required></label>
+      <button id="auth-submit" class="button auth-submit" type="submit">Sign in</button>
+    </form>
+    <button id="auth-toggle" class="text-link auth-toggle" type="button">Create an account</button>
+    <p id="auth-message" class="workspace-message" role="status"></p>
+    <a class="back-link" href="./index.html">← Back to NexVault</a>
+  </section>
+
+  <section id="drive-view" hidden>
+    <div class="drive-heading"><div><p class="eyebrow">YOUR STORAGE</p><h1>My Drive</h1><p class="drive-subtitle">Your files, available in the browser.</p></div>
+      <div class="drive-actions"><button id="new-folder" class="secondary-button" type="button">＋ New folder</button><label class="button upload-button">↑ Upload files<input id="file-picker" type="file" multiple hidden></label></div>
+    </div>
+    <div class="drive-toolbar"><div class="breadcrumbs" id="breadcrumbs"><button data-folder="">My Drive</button></div><input id="file-search" type="search" placeholder="Search files and folders…" aria-label="Search files and folders"></div>
+    <div id="workspace-message" class="workspace-message" role="status"></div>
+    <div id="upload-progress" class="upload-progress" hidden><span id="upload-progress-label">Uploading…</span><progress id="upload-progress-bar" max="100" value="0"></progress></div>
+    <section class="drive-section"><div class="drive-section-heading"><h2>Folders</h2><span id="folder-count">0</span></div><div id="folder-grid" class="folder-grid"></div></section>
+    <section class="drive-section"><div class="drive-section-heading"><h2>Files</h2><span id="file-count">0</span></div><div class="file-table-wrap"><table class="file-table"><thead><tr><th>Name</th><th>Size</th><th>Added</th><th class="actions-heading">Actions</th></tr></thead><tbody id="file-list"></tbody></table></div><p id="empty-state" class="empty-state" hidden>No files in this folder yet. Upload a file to get started.</p></section>
+  </section>
+</main>
+<script src="./config.js"></script><script type="module" src="./workspace.js"></script>
+</body></html>
