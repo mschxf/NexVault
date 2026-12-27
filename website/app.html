@@ -4,14 +4,14 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#05080f"><meta name="description" content="Manage your NexVault files from your browser.">
 <title>NexVault — Web workspace</title>
-<link rel="icon" href="./assets/nexvault-mark.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/nexvault-mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./workspace.css">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/workspace.css">
 </head>
 <body class="workspace-page">
 <header class="topbar workspace-topbar">
-  <a class="brand" href="./index.html"><img src="./assets/nexvault-mark.svg" alt=""><span>NexVault</span></a>
+  <a class="brand" href="/index.html"><img src="/assets/nexvault-mark.svg" alt=""><span>NexVault</span></a>
   <div class="workspace-account"><span id="account-email"></span><button id="sign-out" class="quiet-button" hidden>Sign out</button></div>
 </header>
 <main class="workspace-shell">
@@ -22,12 +22,12 @@
     <button id="google-sign-in" class="google-sign-in" type="button"><span class="google-mark" aria-hidden="true">G</span> Continue with Google</button>\n    <div class="auth-divider"><span>or continue with email</span></div>\n    <form id="auth-form">
       <label>Email address<input id="auth-email" type="email" autocomplete="username" required></label>
       <label>Password<input id="auth-password" type="password" autocomplete="current-password" minlength="6" required></label>
-      <label id="terms-accept" class="terms-accept" hidden><span><input id="terms-checkbox" type="checkbox"> I agree to the <a href="./terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
+      <label id="terms-accept" class="terms-accept" hidden><span><input id="terms-checkbox" type="checkbox"> I agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
       <button id="auth-submit" class="button auth-submit" type="submit">Sign in</button>
     </form>
     <button id="auth-toggle" class="text-link auth-toggle" type="button">Create an account</button>
     <p id="auth-message" class="workspace-message" role="status"></p>
-    <a class="back-link" href="./index.html">← Back to NexVault</a>
+    <a class="back-link" href="/index.html">← Back to NexVault</a>
   </section>
 
   <section id="drive-view" hidden>
@@ -41,5 +41,5 @@
     <section class="drive-section"><div class="drive-section-heading"><h2>Files</h2><span id="file-count">0</span></div><div class="file-table-wrap"><table class="file-table"><thead><tr><th>Name</th><th>Size</th><th>Added</th><th class="actions-heading">Actions</th></tr></thead><tbody id="file-list"></tbody></table></div><p id="empty-state" class="empty-state" hidden>No files in this folder yet. Upload a file to get started.</p></section>
   </section>
 </main>
-<script src="./config.js"></script><script type="module" src="./workspace.js"></script>
+<script src="/config.js"></script><script type="module" src="/workspace.js"></script>
 </body></html>
