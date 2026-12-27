@@ -10,10 +10,10 @@ window.NEXVAULT_CONFIG = {
   installerFileId: "PASTE_INSTALLER_FILE_ID_HERE",
   publicDownloadKey: "nv_644660785b444d7eae12cad8aa5f476c3efcf46cff524ee299327cb226e28512",
   installerName: "NexVault-Setup.exe",
-  // Add the Firebase Console Web App config here to enable browser sign-in.
+  // Firebase Authentication uses the NexVault custom domain.
   firebase: {
     apiKey: "AIzaSyCVsO9OcmEdr7ZwxUvUfie1TMotLMT08f0",
-    authDomain: "nexvault-88765.firebaseapp.com",
+    authDomain: "nexvault.cc",
     projectId: "nexvault-88765",
     storageBucket: "nexvault-88765.firebasestorage.app",
     messagingSenderId: "732940924550",
