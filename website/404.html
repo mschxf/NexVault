@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05080f">
+  <meta name="description" content="The page you're looking for could not be found.">
+  <title>404 — Page not found | NexVault</title>
+  <link rel="icon" href="/assets/nexvault-mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .not-found { min-height: calc(100vh - 145px); display: grid; place-items: center; padding: 70px 24px; text-align: center; }
+    .not-found-inner { max-width: 560px; }
+    .error-code { margin: 0; color: #7db4ff; font: 500 clamp(82px, 18vw, 150px)/.9 'DM Mono', monospace; letter-spacing: -12px; }
+    .not-found h1 { margin: 28px 0 12px; font-size: clamp(27px, 5vw, 40px); letter-spacing: -1.8px; }
+    .not-found p:not(.eyebrow) { margin: 0 auto; max-width: 410px; color: var(--muted); font-size: 13px; line-height: 1.8; }
+    .not-found-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+    .not-found-actions a { min-width: 145px; }
+    .secondary-link { display: inline-flex; align-items: center; justify-content: center; padding: 13px 17px; border: 1px solid var(--line); border-radius: 4px; color: #dce8fa; font-size: 12px; font-weight: 700; }
+    @media (max-width: 480px) { .error-code { letter-spacing: -7px; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/assets/nexvault-mark.svg" alt=""><span>NexVault</span></a>
+    <nav><a href="/app">Web app</a><a href="https://api.nexvault.cc">API</a></nav>
+  </header>
+  <main class="not-found">
+    <div class="not-found-inner">
+      <p class="eyebrow">NEXVAULT / PAGE NOT FOUND</p>
+      <p class="error-code">404</p>
+      <h1>This page isn't in the vault.</h1>
+      <p>The link may be broken, or the page may have moved. Check the address or head back to NexVault.</p>
+      <div class="not-found-actions">
+        <a class="button" href="/">Back to home</a>
+        <a class="secondary-link" href="/app">Open web app</a>
+      </div>
+    </div>
+  </main>
+  <footer class="footer">
+    <a class="brand" href="/"><img src="/assets/nexvault-mark.svg" alt=""><span>NexVault</span></a>
+    <span>© <span id="year"></span> NexVault</span>
+    <div><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://api.nexvault.cc">API</a></div>
+  </footer>
+  <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+</body>
+</html>
