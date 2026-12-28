@@ -5,7 +5,7 @@ const config = window.NEXVAULT_CONFIG || {};
 const firebaseConfig = config.firebase || {};
 const apiBase = (config.apiBase || "https://api.nexvault.cc").replace(/\/$/, "");
 const $ = id => document.getElementById(id);
-let auth, currentUser, folders = [], files = [], currentFolder = "", creatingAccount = false, vaultToken = "";
+let auth, currentUser, folders = [], files = [], currentFolder = "", creatingAccount = false, vaultToken = "", embeddedCheckout = null;
 
 function message(id, text, error = false) {
   const el = $(id); el.textContent = text; el.classList.toggle("error", error);
@@ -348,6 +348,46 @@ $("file-picker").addEventListener("change", e => uploadFiles(e.target.files));
 $("file-search").addEventListener("input", render);
 
 
+async function loadBilling(){
+  try{
+    const b=await api("/api/v1/billing"),used=Number(b.used_bytes||0);
+    const gb=used/1024/1024/1024;
+    $("billing-usage").textContent=gb.toFixed(gb>=10?1:2)+" GB used of "+b.storage_gb+" GB";
+    const sub=b.subscription;
+    $("billing-plan-detail").textContent=sub?(sub.cancel_at_period_end?"Your plan is scheduled to end after this billing period.":"Your "+sub.storage_gb+" GB subscription is "+sub.status+"."):"Free plan · 10 GB";
+    $("manage-subscription").hidden=!b.customer_id;
+    const prices={20:3,30:6,40:9,50:12,60:15,70:18,80:21,90:24,100:27};
+    const grid=$("storage-plan-grid");grid.replaceChildren();
+    for(const size of Object.keys(prices).map(Number)){
+      const card=document.createElement("article");card.className="storage-plan-card";
+      const title=document.createElement("strong");title.textContent=size+" GB";
+      const price=document.createElement("div");price.className="storage-plan-price";price.textContent="$"+prices[size];
+      const period=document.createElement("span");period.textContent=" / month";price.append(period);
+      const note=document.createElement("p");note.textContent="Total storage capacity";
+      const button=document.createElement("button");button.type="button";button.className="button";button.textContent=sub?"Current plan managed in portal":"Choose plan";button.disabled=Boolean(sub);button.addEventListener("click",()=>startStorageCheckout(size));
+      card.append(title,price,note,button);grid.append(card);
+    }
+  }catch(e){$("billing-usage").textContent="Unable to load storage";message("billing-message",e.message,true);}
+}
+async function startStorageCheckout(storageGb){
+  if(!config.stripePublishableKey||!window.Stripe){message("billing-message","Stripe Checkout is not configured on this website.",true);return;}
+  const buttons=$("storage-plan-grid").querySelectorAll("button");buttons.forEach(b=>b.disabled=true);message("billing-message","Preparing secure checkout…");
+  try{
+    const result=await api("/api/v1/billing/checkout",{method:"POST",json:{storage_gb:storageGb}});
+    if(embeddedCheckout){embeddedCheckout.destroy();embeddedCheckout=null;}
+    $("checkout-panel").hidden=false;$("stripe-checkout").replaceChildren();
+    embeddedCheckout=await window.Stripe(config.stripePublishableKey).initEmbeddedCheckout({clientSecret:result.client_secret});
+    embeddedCheckout.mount("#stripe-checkout");
+    message("billing-message","Complete your payment below. Storage is added after Stripe confirms the subscription.");
+    $("checkout-panel").scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(e){message("billing-message",e.message,true);buttons.forEach(b=>b.disabled=false);}
+}
+$("manage-subscription").addEventListener("click",async()=>{
+  const button=$("manage-subscription");button.disabled=true;
+  try{const result=await api("/api/v1/billing/portal",{method:"POST",json:{}});window.location.assign(result.url);}
+  catch(e){message("billing-message",e.message,true);button.disabled=false;}
+});
+$("close-checkout").addEventListener("click",()=>{if(embeddedCheckout){embeddedCheckout.destroy();embeddedCheckout=null;}$("checkout-panel").hidden=true;$("stripe-checkout").replaceChildren();});
 function showSidebarPage(id){
   const main=document.querySelector(".workspace-main");
   main.querySelector("#files-area").style.display=id==="files-area"?"block":"none";
@@ -362,6 +402,7 @@ function showSidebarPage(id){
   if(id==="vault-area")checkSidebarVault();
   if(id==="uploads-area")$("sidebar-file-picker").focus();
   if(id==="api-keys-section")loadApiKeys();
+  if(id==="storage-area")loadBilling();
 }
 function sidebarRows(id,items,format){
   const list=$(id);list.replaceChildren();
@@ -493,7 +534,15 @@ if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.proj
       $("account-email").textContent = user?.email || "";
       if (user) {
         renderLinkedAccounts();
-        try { await Promise.all([loadDrive(), loadApiKeys()]); showSidebarPage("files-area"); }
+        try {
+          await Promise.all([loadDrive(),loadApiKeys(),loadBilling()]);
+          showSidebarPage("files-area");
+          if(new URLSearchParams(window.location.search).get("billing")==="return"){
+            showSidebarPage("storage-area");
+            message("billing-message","Payment submitted. Stripe is confirming your subscription; storage updates automatically after confirmation.");
+            let count=0;const refresh=async()=>{await loadBilling();if(++count<5)setTimeout(refresh,2500);};setTimeout(refresh,1500);
+          }
+        }
         catch(e) { message("workspace-message", e.message + " If this is a CORS error, add https://nexvault.cc to the Render CORS_ORIGIN setting.", true); }
       } else { vaultToken = ""; folders = []; files = []; currentFolder = ""; $("api-key-list").replaceChildren(); $("linked-account-list").replaceChildren(); $("new-api-key").hidden = true; }
     });
