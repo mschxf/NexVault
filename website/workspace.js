@@ -112,7 +112,7 @@ function renderLinkedAccounts() {
   const providers = currentUser?.providerData || [];
   const list = $("linked-account-list");
   list.replaceChildren();
-  const names = { google.com: "Google", github.com: "GitHub", password: "Email and password" };
+  const names = { "google.com": "Google", "github.com": "GitHub", password: "Email and password" };
   for (const provider of providers) {
     const item = document.createElement("div");
     item.className = "linked-account";
