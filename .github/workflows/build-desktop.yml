@@ -14,15 +14,22 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
-      - name: Build release executable
-        run: cargo build --release --manifest-path desktop/Cargo.toml
+      - name: Install Electron dependencies
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
 
-      - name: Upload executable
+      - name: Build Windows installer and portable app
+        working-directory: desktop
+        run: npm run dist
+
+      - name: Upload Windows builds
         uses: actions/upload-artifact@v4
         with:
           name: NexVault-Windows
-          path: desktop/target/release/nexvault-desktop.exe
+          path: desktop/release/*.exe
           if-no-files-found: error
