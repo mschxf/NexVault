@@ -74,7 +74,22 @@
       <section class="workspace-extra" id="starred-area"><p class="eyebrow">QUICK ACCESS</p><h1>Starred</h1><div id="sidebar-starred-list" class="sidebar-list"></div></section>
       <section class="workspace-extra" id="shares-area"><p class="eyebrow">SHARING</p><h1>Shares</h1><div id="sidebar-shares-list" class="sidebar-list"></div></section>
       <section class="workspace-extra" id="activity-area"><p class="eyebrow">SECURITY</p><h1>Activity</h1><div id="sidebar-activity-list" class="sidebar-list"></div></section>
-      <section class="workspace-extra" id="vault-area"><p class="eyebrow">PRIVATE STORAGE</p><h1>Personal Vault</h1><p class="drive-subtitle">Your separately locked private storage.</p><div class="settings-card"><p id="sidebar-vault-status">Check your vault status from the desktop app.</p></div></section>
+      <section class="workspace-extra" id="vault-area">
+        <p class="eyebrow">PRIVATE STORAGE</p><h1>Personal Vault</h1>
+        <p class="drive-subtitle">Your separately locked private storage. Unlocking here does not unlock your desktop app.</p>
+        <div class="settings-card"><p id="sidebar-vault-status">Checking your Personal Vault…</p></div>
+        <div class="settings-card vault-auth-card" id="vault-setup-panel" hidden>
+          <h2>Set up your Personal Vault</h2><p class="settings-description">Choose a vault password with at least 8 characters. Keep it safe; it is separate from your NexVault account password.</p>
+          <form id="vault-setup-form" class="vault-auth-form"><label>Vault password<input id="vault-setup-password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label><label>Confirm password<input id="vault-setup-confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label><button class="button" type="submit">Create Personal Vault</button></form>
+        </div>
+        <div class="settings-card vault-auth-card" id="vault-unlock-panel" hidden>
+          <h2>Unlock your Personal Vault</h2><form id="vault-unlock-form" class="vault-auth-form"><label>Vault password<input id="vault-unlock-password" type="password" maxlength="128" autocomplete="current-password" required></label><button class="button" type="submit">Unlock Vault</button></form>
+        </div>
+        <div id="vault-content" hidden>
+          <div class="vault-toolbar"><div><strong>Vault unlocked</strong><p class="settings-description">This browser session will expire after 15 minutes.</p></div><button id="vault-lock" class="secondary-button" type="button">Lock vault</button></div>
+          <div class="settings-card"><div class="vault-upload-row"><div><h2>Vault files</h2><p class="settings-description">Files stored here are private and separate from My Drive.</p></div><label class="button upload-button">↑ Upload to Vault<input id="vault-file-picker" type="file" multiple hidden></label></div><p id="vault-message" class="workspace-message" role="status"></p><div id="vault-file-list" class="vault-file-list"></div></div>
+        </div>
+      </section>
     <section class="manage-section" id="api-keys-section">
       <div class="manage-heading"><div><p class="eyebrow">DEVELOPER ACCESS</p><h2>API keys</h2><p>Create keys for your apps and control what they can access.</p><p><a class="text-link" href="https://api.nexvault.cc#endpoints" target="_blank" rel="noopener">Read the API reference ↗</a> · <a class="text-link" href="https://api.nexvault.cc#playground" target="_blank" rel="noopener">Open API playground ↗</a></p></div></div>
       <form id="api-key-form" class="api-key-form">
@@ -96,5 +111,5 @@
     </div>
   </section>
 </main>
-<script src="/config.js?v=8"></script><script type="module" src="/workspace.js?v=12"></script>
+<script src="/config.js?v=8"></script><script type="module" src="/workspace.js?v=13"></script>
 </body></html>
