@@ -120,7 +120,7 @@ ipcMain.handle("nexvault:notify", (_event, args) => {
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440, height: 900, minWidth: 900, minHeight: 620, show: false,
-    title: "NexVault", backgroundColor: "#080d18", autoHideMenuBar: true,
+    title: "NexVault", icon: path.join(__dirname, "assets", "nexvault.ico"), backgroundColor: "#080d18", autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true }
   });
   mainWindow.once("ready-to-show", () => mainWindow.show());
