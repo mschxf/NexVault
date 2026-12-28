@@ -25,7 +25,7 @@ function planFromSubscription(subscription:any){
   const lookupGb=Number(String(price?.lookup_key||'').match(/storage_(\d+)gb/)?.[1]||0);
   const metadataGb=Number(price?.metadata?.storage_gb||subscription.metadata?.storage_gb||0);
   const gb=lookupGb||metadataGb;
-  const validPlan=gb>=100&&gb<=1000&&gb%100===0;
+  const validPlan=([20,30,40,50,60,70,80,90].includes(gb)||(gb>=100&&gb<=1000&&gb%100===0));
   return {storageGb:validPlan?gb:10,priceId:String(price?.id||'')};
 }
 export async function getBillingSummary(userId:string){
