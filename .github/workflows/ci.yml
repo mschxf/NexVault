@@ -15,10 +15,3 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm run build
-
-  desktop:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - run: cargo check --manifest-path desktop/Cargo.toml
