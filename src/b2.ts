@@ -41,10 +41,6 @@ export async function deleteObject(key: string): Promise<void> {
   await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }
 
-/**
- * Permanently removes every version and delete marker for one exact object key.
- * Required for versioned Backblaze B2 buckets configured to keep all versions.
- */
 export async function permanentlyDeleteObject(key: string): Promise<void> {
   let keyMarker: string | undefined;
   let versionIdMarker: string | undefined;
