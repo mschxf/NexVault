@@ -1,89 +1,132 @@
-const { app, BrowserWindow, shell } = require("electron");
+const { app, BrowserWindow, shell, ipcMain, dialog, Notification, Menu } = require("electron");
 const path = require("node:path");
+const fs = require("node:fs");
+const fsp = require("node:fs/promises");
 
 const APP_URL = "https://nexvault.cc/app.html";
 const APP_HOST = "nexvault.cc";
+const API_BASE = "https://api.nexvault.cc";
+let syncWatcher = null, syncRoot = "", syncToken = "", syncBusy = new Set(), syncTimers = new Map(), mainWindow = null;
 
 function isNexVaultUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && (url.hostname === APP_HOST || url.hostname.endsWith("." + APP_HOST));
-  } catch {
-    return false;
-  }
+  try { const u = new URL(value); return u.protocol === "https:" && (u.hostname === APP_HOST || u.hostname.endsWith("." + APP_HOST)); } catch { return false; }
 }
-
 function isGoogleAuthUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" &&
-      (url.hostname === "accounts.google.com" ||
-       url.hostname === "oauth2.googleapis.com" ||
-       url.hostname.endsWith(".google.com"));
-  } catch {
-    return false;
-  }
+  try { const u = new URL(value); return u.protocol === "https:" && (u.hostname === "accounts.google.com" || u.hostname === "oauth2.googleapis.com" || u.hostname.endsWith(".google.com")); } catch { return false; }
 }
-
-function createWindow() {
-  const win = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 900,
-    minHeight: 620,
-    show: false,
-    title: "NexVault",
-    backgroundColor: "#080d18",
-    autoHideMenuBar: true,
-    webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      webSecurity: true
+function notify(title, body) { if (Notification.isSupported()) new Notification({ title, body }).show(); }
+function safeRelative(root, target) {
+  const relative = path.relative(root, target);
+  return relative && !relative.startsWith("..") && !path.isAbsolute(relative) ? relative : "";
+}
+async function uploadLocalFile(filePath) {
+  if (!syncToken || !syncRoot || syncBusy.has(filePath)) return;
+  const relative = safeRelative(syncRoot, filePath);
+  if (!relative || path.basename(filePath).startsWith(".")) return;
+  syncBusy.add(filePath);
+  try {
+    const stat = await fsp.stat(filePath);
+    if (!stat.isFile()) return;
+    const name = path.basename(filePath);
+    const created = await fetch(API_BASE + "/api/v1/uploads", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + syncToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ name, size: stat.size, content_type: "application/octet-stream", is_public: false })
+    });
+    if (!created.ok) throw new Error("Upload preparation failed (HTTP " + created.status + ")");
+    const data = await created.json();
+    const target = new URL(data.upload_endpoint, API_BASE);
+    if (target.protocol !== "https:" || !(target.hostname === "nexvault.cc" || target.hostname.endsWith(".nexvault.cc") || target.hostname.endsWith(".backblazeb2.com"))) throw new Error("Upload endpoint was not trusted.");
+    const bytes = await fsp.readFile(filePath);
+    const sent = await fetch(target, { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: bytes });
+    if (!sent.ok) throw new Error("Upload failed (HTTP " + sent.status + ")");
+    notify("NexVault sync complete", name + " uploaded.");
+    mainWindow?.webContents.send("nexvault:sync-status", { state: "uploaded", name: relative });
+  } catch (error) {
+    notify("NexVault sync error", path.basename(filePath) + ": " + error.message);
+    mainWindow?.webContents.send("nexvault:sync-status", { state: "error", name: relative, error: error.message });
+  } finally { syncBusy.delete(filePath); }
+}
+function queueUpload(filePath) {
+  clearTimeout(syncTimers.get(filePath));
+  syncTimers.set(filePath, setTimeout(() => { syncTimers.delete(filePath); uploadLocalFile(filePath); }, 1200));
+}
+async function scanFolder(root) {
+  const walk = async dir => {
+    let entries;
+    try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full);
+      else if (entry.isFile()) await uploadLocalFile(full);
     }
+  };
+  await walk(root);
+}
+function stopSync() {
+  if (syncWatcher) syncWatcher.close();
+  syncWatcher = null; syncRoot = ""; syncToken = "";
+  for (const timer of syncTimers.values()) clearTimeout(timer);
+  syncTimers.clear();
+}
+function startSync(root, token) {
+  stopSync(); syncRoot = path.resolve(root); syncToken = token;
+  syncWatcher = fs.watch(syncRoot, { recursive: true }, (_event, filename) => {
+    if (!filename) return;
+    const filePath = path.resolve(syncRoot, String(filename));
+    if (safeRelative(syncRoot, filePath)) queueUpload(filePath);
   });
-
-  win.once("ready-to-show", () => win.show());
-
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (isGoogleAuthUrl(url)) {
-      return {
-        action: "allow",
-        overrideBrowserWindowOptions: {
-          width: 520,
-          height: 720,
-          autoHideMenuBar: true,
-          webPreferences: {
-            contextIsolation: true,
-            nodeIntegration: false,
-            sandbox: true
-          }
-        }
-      };
-    }
+  scanFolder(syncRoot);
+  notify("NexVault sync enabled", "New and changed files will upload to your NexVault account. This is upload-only sync.");
+  return { folder: syncRoot, state: "watching" };
+}
+ipcMain.handle("nexvault:choose-sync-folder", async () => {
+  const result = await dialog.showOpenDialog({ properties: ["openDirectory", "createDirectory"] });
+  return result.canceled ? null : result.filePaths[0];
+});
+ipcMain.handle("nexvault:start-sync", async (_event, args) => {
+  if (!args || typeof args.folder !== "string" || typeof args.token !== "string" || args.token.length < 20) throw new Error("Sign in again before enabling sync.");
+  const folder = path.resolve(args.folder), stat = await fsp.stat(folder);
+  if (!stat.isDirectory()) throw new Error("Choose a folder.");
+  return startSync(folder, args.token);
+});
+ipcMain.handle("nexvault:stop-sync", () => { stopSync(); return true; });
+ipcMain.handle("nexvault:open-local-file", async (_event, filePath) => {
+  if (typeof filePath !== "string") throw new Error("Invalid file path.");
+  const result = await shell.openPath(path.resolve(filePath));
+  if (result) throw new Error(result);
+  return true;
+});
+ipcMain.handle("nexvault:notify", (_event, args) => {
+  if (!args || typeof args.title !== "string" || typeof args.body !== "string") return false;
+  notify(args.title.slice(0, 80), args.body.slice(0, 240)); return true;
+});
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1440, height: 900, minWidth: 900, minHeight: 620, show: false,
+    title: "NexVault", backgroundColor: "#080d18", autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true }
+  });
+  mainWindow.once("ready-to-show", () => mainWindow.show());
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isGoogleAuthUrl(url)) return { action: "allow", overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
     if (!isNexVaultUrl(url)) shell.openExternal(url);
     return { action: "deny" };
   });
-
-  win.webContents.on("will-navigate", (event, url) => {
+  mainWindow.webContents.on("will-navigate", (event, url) => {
     if (isNexVaultUrl(url) || isGoogleAuthUrl(url)) return;
-    event.preventDefault();
-    shell.openExternal(url);
+    event.preventDefault(); shell.openExternal(url);
   });
-
-  win.loadURL(APP_URL);
+  mainWindow.loadURL(APP_URL);
 }
-
 app.whenReady().then(() => {
-  app.setAppUserModelId("cc.nexvault.desktop");
-  createWindow();
-
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
+  app.setAppUserModelId("cc.nexvault.desktop"); createWindow();
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: "File", submenu: [{ label: "Open NexVault", click: () => mainWindow?.show() }, { label: "Stop folder sync", click: () => { stopSync(); notify("NexVault sync stopped", "Folder monitoring has stopped."); } }, { type: "separator" }, { role: "quit" }] },
+    { label: "Help", submenu: [{ label: "Open NexVault website", click: () => shell.openExternal("https://nexvault.cc") }] }
+  ]));
+  app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
-
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
-});
+app.on("before-quit", stopSync);
+app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
