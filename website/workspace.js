@@ -110,6 +110,8 @@ async function loadDrive() {
 }
 function renderLinkedAccounts() {
   const providers = currentUser?.providerData || [];
+  if ($("settings-account-email")) $("settings-account-email").textContent = currentUser?.email || "No email address";
+  if ($("settings-account-methods")) $("settings-account-methods").textContent = providers.map(p => ({ "google.com":"Google", "github.com":"GitHub", password:"Email and password" }[p.providerId] || p.providerId)).join(", ") || "—";
   const list = $("linked-account-list");
   list.replaceChildren();
   const names = { "google.com": "Google", "github.com": "GitHub", password: "Email and password" };
@@ -348,7 +350,6 @@ function sidebarRows(id,items,format){
   if(!items.length){list.textContent="Nothing here yet.";return;}
   for(const item of items){const row=document.createElement("div");row.textContent=format(item);list.append(row);}
 }
-async 
 async function loadSidebarDashboard(){
  try{const d=await api("/api/v1/dashboard"),s=d.summary||{},root=$("sidebar-dashboard-stats");root.replaceChildren();
  const stats=[["Files",s.file_count||0],["Storage",formatSize(s.total_bytes||0)],["Public",s.public_count||0],["Private",s.private_count||0]];
@@ -374,6 +375,7 @@ async function checkSidebarVault(){
  catch(e){$("sidebar-vault-status").textContent=e.message;}
 }
 document.querySelectorAll(".side-tab").forEach(button=>button.addEventListener("click",()=>showSidebarPage(button.dataset.target)));
+$("header-settings").addEventListener("click",()=>showSidebarPage("settings-section"));
 $("sidebar-file-picker").addEventListener("change",async e=>{await uploadFiles(e.target.files);showSidebarPage("uploads-area");});
 
 if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.projectId) {
@@ -385,7 +387,7 @@ if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.proj
     const app = initializeApp(firebaseConfig); auth = getAuth(app);
     onAuthStateChanged(auth, async user => {
       currentUser = user;
-      $("auth-view").hidden = !!user; $("drive-view").hidden = !user; $("sign-out").hidden = !user;
+      $("auth-view").hidden = !!user; $("drive-view").hidden = !user; $("sign-out").hidden = !user; $("header-settings").hidden = !user;
       $("account-email").textContent = user?.email || "";
       if (user) {
         renderLinkedAccounts();
