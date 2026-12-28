@@ -5,7 +5,7 @@ const config = window.NEXVAULT_CONFIG || {};
 const firebaseConfig = config.firebase || {};
 const apiBase = (config.apiBase || "https://api.nexvault.cc").replace(/\/$/, "");
 const $ = id => document.getElementById(id);
-let auth, currentUser, folders = [], files = [], currentFolder = "", creatingAccount = false;
+let auth, currentUser, folders = [], files = [], currentFolder = "", creatingAccount = false, vaultToken = "";
 
 function message(id, text, error = false) {
   const el = $(id); el.textContent = text; el.classList.toggle("error", error);
@@ -389,12 +389,96 @@ async function loadSidebarActivity(){
  catch(e){$("sidebar-activity-list").textContent=e.message;}
 }
 async function checkSidebarVault(){
- try{const d=await api("/api/v1/vault/status");$("sidebar-vault-status").textContent=d.configured?"Your Personal Vault is set up. Unlock it from the NexVault desktop app.":"Your Personal Vault has not been set up yet. Set it up from the NexVault desktop app.";}
- catch(e){$("sidebar-vault-status").textContent=e.message;}
+ try{
+  const d=await api("/api/v1/vault/status");
+  $("sidebar-vault-status").textContent=d.configured?"Your Personal Vault is ready.":"Your Personal Vault has not been created yet.";
+  $("vault-setup-panel").hidden=d.configured;
+  $("vault-unlock-panel").hidden=!d.configured||Boolean(vaultToken);
+  $("vault-content").hidden=!vaultToken;
+  if(vaultToken)await loadVaultFiles();
+ }catch(e){$("sidebar-vault-status").textContent=e.message;}
+}
+async function loadVaultFiles(){
+ try{
+  const data=await vaultApi("/api/v1/vault/files");
+  const list=$("vault-file-list");list.replaceChildren();
+  for(const file of data.files||[]){
+   const item=document.createElement("div");item.className="vault-file-item";
+   const info=document.createElement("div");info.className="vault-file-info";
+   const name=document.createElement("strong");name.textContent=file.name;
+   const meta=document.createElement("small");meta.textContent=formatSize(file.size)+" · "+formatDate(file.created_at);
+   info.append(name,meta);
+   const actions=document.createElement("div");actions.className="vault-file-actions";
+   const download=document.createElement("button");download.type="button";download.textContent="Download";download.addEventListener("click",()=>downloadVaultFile(file));
+   const remove=document.createElement("button");remove.type="button";remove.textContent="Delete";remove.className="danger-button";remove.addEventListener("click",()=>deleteVaultFile(file));
+   actions.append(download,remove);item.append(info,actions);list.append(item);
+  }
+  if(!list.children.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Your Personal Vault is empty. Upload a file to get started.";list.append(empty);}
+ }catch(e){
+  if(e.message.includes("locked")||e.message.includes("423")){vaultToken="";$("vault-content").hidden=true;$("vault-unlock-panel").hidden=false;}
+  message("vault-message",e.message,true);
+ }
+}
+async function vaultApi(path,options={}){
+ const headers={...(options.headers||{}),"X-Vault-Token":vaultToken};
+ return api(path,{...options,headers});
+}
+async function unlockVault(password){
+ const result=await api("/api/v1/vault/unlock",{method:"POST",json:{password}});
+ vaultToken=result.vault_token;
+ $("vault-unlock-panel").hidden=true;$("vault-setup-panel").hidden=true;$("vault-content").hidden=false;
+ $("vault-unlock-password").value="";
+ await loadVaultFiles();
+}
+async function downloadVaultFile(file){
+ try{
+  const response=await vaultApi("/api/v1/files/"+encodeURIComponent(file.id)+"/download");
+  const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ }catch(e){message("vault-message",e.message,true);}
+}
+async function deleteVaultFile(file){
+ if(!window.confirm('Permanently delete "'+file.name+'" from your Personal Vault? This cannot be undone.'))return;
+ try{await vaultApi("/api/v1/vault/files/"+encodeURIComponent(file.id),{method:"DELETE",json:{confirm:"DELETE VAULT FILE"}});await loadVaultFiles();message("vault-message","Vault file deleted.");}
+ catch(e){message("vault-message",e.message,true);}
+}
+async function uploadVaultFiles(fileList){
+ const selected=Array.from(fileList||[]);if(!selected.length)return;
+ const picker=$("vault-file-picker");
+ for(let i=0;i<selected.length;i++){
+  const file=selected[i];
+  try{
+   message("vault-message","Uploading "+file.name+" ("+(i+1)+"/"+selected.length+")…");
+   const created=await vaultApi("/api/v1/vault/uploads",{method:"POST",json:{name:file.name,size:file.size,content_type:file.type||"application/octet-stream"}});
+   await vaultApi(created.upload_endpoint,{method:"PUT",headers:{"Content-Type":file.type||"application/octet-stream"},body:file});
+  }catch(e){message("vault-message","Could not upload "+file.name+": "+e.message,true);picker.value="";return;}
+ }
+ picker.value="";await loadVaultFiles();message("vault-message","Upload complete.");
+}
+function lockVault(){
+ vaultToken="";
+ $("vault-content").hidden=true;$("vault-unlock-panel").hidden=false;$("vault-message").textContent="";
+ $("vault-unlock-password").value="";
 }
 document.querySelectorAll(".side-tab").forEach(button=>button.addEventListener("click",()=>showSidebarPage(button.dataset.target)));
 $("header-settings").addEventListener("click",()=>showSidebarPage("settings-section"));
 $("sidebar-file-picker").addEventListener("change",async e=>{await uploadFiles(e.target.files);showSidebarPage("uploads-area");});
+$("vault-setup-form").addEventListener("submit",async e=>{
+ e.preventDefault();const password=$("vault-setup-password").value;
+ if(password!==$("vault-setup-confirm").value){message("vault-message","The passwords do not match.",true);return;}
+ const button=$("vault-setup-form").querySelector("button");button.disabled=true;
+ try{await api("/api/v1/vault/setup",{method:"POST",json:{password}});$("vault-setup-password").value="";$("vault-setup-confirm").value="";await unlockVault(password);$("sidebar-vault-status").textContent="Your Personal Vault is ready.";}
+ catch(err){message("vault-message",err.message,true);}
+ finally{button.disabled=false;}
+});
+$("vault-unlock-form").addEventListener("submit",async e=>{
+ e.preventDefault();const button=$("vault-unlock-form").querySelector("button");button.disabled=true;
+ try{await unlockVault($("vault-unlock-password").value);$("sidebar-vault-status").textContent="Your Personal Vault is unlocked in this browser.";}
+ catch(err){message("vault-message",err.message,true);}
+ finally{button.disabled=false;}
+});
+$("vault-lock").addEventListener("click",lockVault);
+$("vault-file-picker").addEventListener("change",e=>uploadVaultFiles(e.target.files));
 
 if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.projectId) {
   $("auth-view").hidden = false;
@@ -411,7 +495,7 @@ if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.proj
         renderLinkedAccounts();
         try { await Promise.all([loadDrive(), loadApiKeys()]); showSidebarPage("files"); }
         catch(e) { message("workspace-message", e.message + " If this is a CORS error, add https://nexvault.cc to the Render CORS_ORIGIN setting.", true); }
-      } else { folders = []; files = []; currentFolder = ""; $("api-key-list").replaceChildren(); $("linked-account-list").replaceChildren(); $("new-api-key").hidden = true; }
+      } else { vaultToken = ""; folders = []; files = []; currentFolder = ""; $("api-key-list").replaceChildren(); $("linked-account-list").replaceChildren(); $("new-api-key").hidden = true; }
     });
   } catch(e) { message("auth-message", "Firebase setup error: " + friendlyError(e), true); }
 }
