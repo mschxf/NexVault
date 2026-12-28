@@ -524,9 +524,17 @@ function getGoogleDriveAccessToken(){
  });
 }
 async function fetchGoogleDriveFile(file,accessToken){
- const metadataResponse=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?fields=id,name,mimeType,size",{headers:{Authorization:"Bearer "+accessToken}});
- if(!metadataResponse.ok)throw new Error("Could not read "+file.name+" from Google Drive.");
+ const fileUrl="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id);
+ const metadataResponse=await fetch(fileUrl+"?supportsAllDrives=true&fields=id,name,mimeType,size,capabilities(canDownload)",{headers:{Authorization:"Bearer "+accessToken}});
+ if(!metadataResponse.ok){
+  let detail="";
+  try{const problem=await metadataResponse.json();detail=problem.error?.message||problem.error_description||"";}catch{}
+  if(metadataResponse.status===404)throw new Error("Google Drive says this selected file is not available to NexVault (404). Try selecting a file in My Drive, not a shortcut or shared-drive item. "+detail);
+  if(metadataResponse.status===403)throw new Error("Google Drive denied access to "+(file.name||"the selected file")+". Check that the Drive API is enabled and reconnect Google Drive. "+detail);
+  throw new Error("Could not read "+(file.name||"the selected file")+" from Google Drive (HTTP "+metadataResponse.status+"). "+detail);
+ }
  const metadata=await metadataResponse.json();
+ if(metadata.capabilities?.canDownload===false)throw new Error("Google Drive does not allow downloading "+(metadata.name||file.name)+".");
  let url="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media";
  let name=metadata.name||file.name||"Google Drive import";
  let mime=metadata.mimeType||file.mimeType||"application/octet-stream";
