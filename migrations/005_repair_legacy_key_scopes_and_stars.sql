@@ -1,5 +1,3 @@
--- Migration 005: repair older API-key scope columns and ensure stars exist.
--- Safe to run more than once. Preserves existing text[] scope entries.
 BEGIN;
 
 DO $$
