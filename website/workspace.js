@@ -563,6 +563,7 @@ async function importFromGoogleDrive(){
    .enableFeature(window.google.picker.Feature.MULTISELECT_ENABLED)
    .setOAuthToken(accessToken)
    .setDeveloperKey(config.googlePickerApiKey)
+   .setAppId(config.googleCloudProjectNumber)
    .setOrigin(window.location.origin)
    .setCallback(async data=>{
     if(data.action===window.google.picker.Action.CANCEL){message("google-drive-message","Import cancelled.");button.disabled=false;return;}
