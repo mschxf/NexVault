@@ -8,6 +8,7 @@ import { query, pool } from './database.js';
 import { requireAuth, hasPermission } from './auth.js';
 import { uploadObject, getObject, deleteObject, permanentlyDeleteObject } from './b2.js';
 import { createStorageCheckout, createBillingPortal, getBillingSummary, handleStripeWebhook, reserveStorageUpload } from './stripe.js';
+import { registerAdminRoutes } from './admin.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -230,6 +231,7 @@ app.get('/api/v1/share/:token', handlePublicShare);
 app.post('/api/v1/share/:token', handlePublicShare);
 
 app.use('/api/v1', requireAuth);
+registerAdminRoutes(app);
 app.get('/api/v1/legal/consent', async (req,res,next) => {
   try {
     if(req.user!.authType!=='firebase')return jsonError(res,403,'A NexVault account login is required');
