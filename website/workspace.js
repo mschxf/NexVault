@@ -502,9 +502,94 @@ function lockVault(){
  $("vault-content").hidden=true;$("vault-unlock-panel").hidden=false;$("vault-message").textContent="";
  $("vault-unlock-password").value="";
 }
+
+function loadGooglePickerLibrary(){
+ return new Promise((resolve,reject)=>{
+  if(!window.gapi||!window.google?.accounts?.oauth2){reject(new Error("Google sign-in libraries did not load. Refresh the page and try again."));return;}
+  window.gapi.load("picker",{callback:resolve,onerror:()=>reject(new Error("Google Picker could not load.")),timeout:10000,ontimeout:()=>reject(new Error("Google Picker timed out while loading."))});
+ });
+}
+function getGoogleDriveAccessToken(){
+ return new Promise((resolve,reject)=>{
+  const client=window.google.accounts.oauth2.initTokenClient({
+   client_id:config.googleDriveClientId,
+   scope:"https://www.googleapis.com/auth/drive.file",
+   callback:response=>{
+    if(response?.access_token)resolve(response.access_token);
+    else reject(new Error(response?.error_description||response?.error||"Google authorization was not completed."));
+   },
+   error_callback:error=>reject(new Error(error?.message||"Google authorization was closed."))
+  });
+  client.requestAccessToken({prompt:"consent"});
+ });
+}
+async function fetchGoogleDriveFile(file,accessToken){
+ const metadataResponse=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?fields=id,name,mimeType,size",{headers:{Authorization:"Bearer "+accessToken}});
+ if(!metadataResponse.ok)throw new Error("Could not read "+file.name+" from Google Drive.");
+ const metadata=await metadataResponse.json();
+ let url="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media";
+ let name=metadata.name||file.name||"Google Drive import";
+ let mime=metadata.mimeType||file.mimeType||"application/octet-stream";
+ const exports={
+  "application/vnd.google-apps.document":{mime:"application/pdf",extension:".pdf"},
+  "application/vnd.google-apps.spreadsheet":{mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",extension:".xlsx"},
+  "application/vnd.google-apps.presentation":{mime:"application/vnd.openxmlformats-officedocument.presentationml.presentation",extension:".pptx"},
+  "application/vnd.google-apps.drawing":{mime:"application/pdf",extension:".pdf"}
+ };
+ if(exports[mime]){
+  const output=exports[mime];
+  url="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"/export?mimeType="+encodeURIComponent(output.mime);
+  if(!name.toLowerCase().endsWith(output.extension))name+=output.extension;
+  mime=output.mime;
+ }
+ const response=await fetch(url,{headers:{Authorization:"Bearer "+accessToken}});
+ if(!response.ok)throw new Error("Google Drive could not export "+name+". Some large Google Docs files may need to be downloaded separately.");
+ const blob=await response.blob();
+ return new File([blob],name,{type:blob.type||mime,lastModified:Date.now()});
+}
+async function importFromGoogleDrive(){
+ const button=$("google-drive-import");
+ button.disabled=true;
+ message("google-drive-message","Connecting to Google Drive…");
+ try{
+  if(!config.googleDriveClientId||!config.googlePickerApiKey)throw new Error("Google Drive import is not configured in website/config.js.");
+  await loadGooglePickerLibrary();
+  const accessToken=await getGoogleDriveAccessToken();
+  message("google-drive-message","Choose the files you want to copy into NexVault.");
+  const view=new window.google.picker.DocsView(window.google.picker.ViewId.DOCS)
+   .setIncludeFolders(true).setSelectFolderEnabled(false);
+  const picker=new window.google.picker.PickerBuilder()
+   .addView(view)
+   .enableFeature(window.google.picker.Feature.MULTISELECT_ENABLED)
+   .setOAuthToken(accessToken)
+   .setDeveloperKey(config.googlePickerApiKey)
+   .setOrigin(window.location.origin)
+   .setCallback(async data=>{
+    if(data.action===window.google.picker.Action.CANCEL){message("google-drive-message","Import cancelled.");button.disabled=false;return;}
+    if(data.action!==window.google.picker.Action.PICKED)return;
+    const selected=(data.docs||[]).filter(item=>item.mimeType!=="application/vnd.google-apps.folder");
+    if(!selected.length){message("google-drive-message","Select one or more files. Folder imports are not supported yet.");button.disabled=false;return;}
+    try{
+     message("google-drive-message","Preparing "+selected.length+" file(s)…");
+     const imported=[];
+     for(let i=0;i<selected.length;i++){
+      message("google-drive-message","Downloading "+selected[i].name+" ("+(i+1)+"/"+selected.length+")…");
+      imported.push(await fetchGoogleDriveFile(selected[i],accessToken));
+     }
+     message("google-drive-message","Uploading copies to NexVault…");
+     await uploadFiles(imported);
+     message("google-drive-message","Import finished. Your selected copies were added to "+(currentFolder?currentFolderName():"My Drive")+".");
+    }catch(error){message("google-drive-message",error.message,true);}
+    finally{button.disabled=false;}
+   })
+   .build();
+  picker.setVisible(true);
+ }catch(error){message("google-drive-message",error.message,true);button.disabled=false;}
+}
 document.querySelectorAll(".side-tab").forEach(button=>button.addEventListener("click",()=>showSidebarPage(button.dataset.target)));
 $("header-settings").addEventListener("click",()=>showSidebarPage("settings-section"));
 $("apps-create-key").addEventListener("click",()=>showSidebarPage("api-keys-section"));
+$("google-drive-import").addEventListener("click",importFromGoogleDrive);
 document.querySelectorAll("[data-app-action=api]").forEach(button=>button.addEventListener("click",()=>showSidebarPage("api-keys-section")));
 $("sidebar-file-picker").addEventListener("change",async e=>{await uploadFiles(e.target.files);showSidebarPage("uploads-area");});
 $("vault-setup-form").addEventListener("submit",async e=>{
