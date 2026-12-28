@@ -4,11 +4,12 @@ import type { PoolClient } from 'pg';
 
 const secretKey = process.env.STRIPE_SECRET_KEY;
 export const stripe = secretKey ? new Stripe(secretKey) : null;
-const planLookupKeys: Record<number, string> = {
-  20:'nexvault_storage_20gb_monthly',30:'nexvault_storage_30gb_monthly',40:'nexvault_storage_40gb_monthly',
-  50:'nexvault_storage_50gb_monthly',60:'nexvault_storage_60gb_monthly',70:'nexvault_storage_70gb_monthly',
-  80:'nexvault_storage_80gb_monthly',90:'nexvault_storage_90gb_monthly',100:'nexvault_storage_100gb_monthly'
-};
+const planLookupKeys: Record<number, string> = Object.fromEntries(
+  Array.from({ length: 10 }, (_, index) => {
+    const gb = (index + 1) * 100;
+    return [gb, `nexvault_storage_${gb}gb_monthly`];
+  })
+);
 export async function ensureStripeTables(){
   await query(`
     CREATE TABLE IF NOT EXISTS stripe_customers(user_id TEXT PRIMARY KEY,customer_id TEXT NOT NULL UNIQUE,email TEXT,created_at BIGINT NOT NULL);
@@ -23,8 +24,9 @@ function planFromSubscription(subscription:any){
   const price=subscription.items?.data?.[0]?.price;
   const lookupGb=Number(String(price?.lookup_key||'').match(/storage_(\d+)gb/)?.[1]||0);
   const metadataGb=Number(price?.metadata?.storage_gb||subscription.metadata?.storage_gb||0);
-  const gb=[20,30,40,50,60,70,80,90,100].includes(lookupGb)?lookupGb:metadataGb;
-  return {storageGb:[20,30,40,50,60,70,80,90,100].includes(gb)?gb:10,priceId:String(price?.id||'')};
+  const gb=lookupGb||metadataGb;
+  const validPlan=gb>=100&&gb<=1000&&gb%100===0;
+  return {storageGb:validPlan?gb:10,priceId:String(price?.id||'')};
 }
 export async function getBillingSummary(userId:string){
   await ensureStripeTables();
@@ -41,7 +43,7 @@ export async function getBillingSummary(userId:string){
 }
 export async function createStorageCheckout(userId:string,email:string|undefined,storageGb:number){
   const client=requireStripe(),lookupKey=planLookupKeys[storageGb];
-  if(!lookupKey)throw new Error('Choose a storage plan from 20 GB to 100 GB.');
+  if(!lookupKey)throw new Error('Choose a storage plan from 100 GB to 1 TB.');
   await ensureStripeTables();
   const billing=await getBillingSummary(userId);
   if(billing.subscription&&['active','trialing','past_due'].includes(billing.subscription.status))throw new Error('You already have a paid storage plan. Use Manage subscription to change or cancel it.');
