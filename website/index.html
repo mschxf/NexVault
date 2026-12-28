@@ -17,10 +17,10 @@
   <a class="brand" href="./index.html"><img src="./assets/nexvault-mark.svg" alt=""><span>NexVault</span></a>
   <nav>
     <a href="app.html">Web app</a>
-    <a href="#features">Features</a>
+    <a href="#features">Features</a>\n    <a href="#pricing">Pricing</a>
     <a href="#download">Download</a>
     <a href="./developers">Developers</a>
-    <a href="https://api.nexvault.cc" target="_blank" rel="noopener">API</a>
+    <a href="#comparison">Compare</a>\n    <a href="https://api.nexvault.cc" target="_blank" rel="noopener">API</a>
     <a class="nav-cta" href="#download">Get NexVault</a>
   </nav>
 </header>
@@ -104,6 +104,57 @@
     <p class="comparison-note">Google Drive may be a better fit if you rely on Google's connected productivity tools. NexVault focuses on straightforward file storage, privacy, and developer-friendly access.</p>
   </section>
 
+
+
+  <section class="pricing-section" id="pricing">
+    <div class="section-heading">
+      <p class="eyebrow">STRAIGHTFORWARD STORAGE PRICING</p>
+      <h2>Only pay for the space you need.</h2>
+      <p class="section-summary">Start free with 10 GB. Paid storage is $1 per 100 GB per month, all the way up to 1 TB.</p>
+    </div>
+    <div class="price-calculator">
+      <div class="price-calculator-top"><div><span class="calculator-label">YOUR STORAGE</span><strong id="storage-amount">100 GB</strong></div><div class="price-total"><span class="calculator-label">MONTHLY PRICE</span><strong id="storage-price">$1<span>/mo</span></strong></div></div>
+      <input id="storage-slider" class="storage-slider" type="range" min="100" max="1000" step="100" value="100" aria-label="Choose storage amount in gigabytes">
+      <div class="slider-labels"><span>100 GB</span><span>1 TB</span></div>
+      <div class="price-free-note">Need less? <b>10 GB is free.</b> No paid plan required to get started.</div>
+    </div>
+    <p class="pricing-footnote">Prices shown in USD per month. Storage plans and availability are subject to the checkout options displayed in your account.</p>
+  </section>
+
+  <section class="comparison-section comparison-table-section" id="comparison">
+    <div class="comparison-heading"><p class="eyebrow">COMPARE YOUR OPTIONS</p><h2>Storage first. Developer tools included.</h2><p>A practical comparison of what NexVault is designed to offer. Google Drive has a broader productivity ecosystem; NexVault focuses on file storage and developer workflows.</p></div>
+    <div class="comparison-table-wrap"><table class="comparison-table"><thead><tr><th>WHAT MATTERS</th><th class="nexvault-column">NEXVAULT</th><th>GOOGLE DRIVE</th></tr></thead><tbody>
+      <tr><th>Free storage</th><td>10 GB</td><td>15 GB shared across Google services</td></tr>
+      <tr><th>Paid storage pricing</th><td>$1 per 100 GB/month, up to 1 TB</td><td>Google One plans; pricing varies by region</td></tr>
+      <tr><th>Developer API</th><td>File API and scoped API keys</td><td>Google Drive API</td></tr>
+      <tr><th>Default file access</th><td>Private unless you share</td><td>Private unless you share</td></tr>
+      <tr><th>File-content review</th><td>NexVault does not manually review or automatically scan stored file contents</td><td>Google services are subject to Google's terms and policies</td></tr>
+      <tr><th>Productivity suite</th><td>Focused on file storage</td><td>Integrated with Docs, Sheets, Slides and other Google services</td></tr>
+    </tbody></table></div>
+    <p class="comparison-note">Features and prices can change. Check each provider's current plan details before choosing. This comparison describes product focus, not a guarantee that one service is best for everyone.</p>
+  </section>
+
+  <section class="developer-section" id="developers-showcase">
+    <div class="developer-copy"><p class="eyebrow">FOR PEOPLE WHO BUILD</p><h2>Make storage part of your product.</h2><p>Use NexVault's API to connect file workflows to your own scripts, apps, and services. Create keys with only the permissions and file access they need.</p><ul class="developer-points"><li>Scoped API keys for selected files and folders</li><li>Build upload, list, and download workflows</li><li>Keep storage connected to the tools you already use</li></ul><a class="text-link" href="./developers">Explore the developer portal ↗</a></div>
+    <div class="code-showcase"><div class="code-top"><span>EXAMPLE · LIST FILES</span><span>REST API</span></div><pre><code>curl https://api.nexvault.cc/api/v1/files \\
+  -H "Authorization: Bearer YOUR_API_KEY"</code></pre><p>Use a restricted key for each app or integration. Never expose secret keys in public client-side code.</p></div>
+  </section>
+
+  <section class="roadmap-section" id="roadmap"><div class="section-heading"><p class="eyebrow">WHAT'S NEXT</p><h2>Building NexVault in the open.</h2><p class="section-summary">A look at areas we're working toward. These are roadmap ideas, not promises of release dates.</p></div><div class="roadmap-grid">
+    <article><span class="roadmap-status">AVAILABLE / IN PROGRESS</span><h3>Developer platform</h3><p>API access, scoped keys, and a growing developer portal.</p></article>
+    <article><span class="roadmap-status">PLANNED</span><h3>More integrations</h3><p>Expand ways to bring files into NexVault from other services.</p></article>
+    <article><span class="roadmap-status">PLANNED</span><h3>More file workflows</h3><p>Improve sharing, automation, and tools for managing larger libraries.</p></article>
+  </div></section>
+
+  <section class="faq-section" id="faq"><div class="section-heading"><p class="eyebrow">COMMON QUESTIONS</p><h2>Good to know.</h2></div><div class="faq-list">
+    <details><summary>How much does NexVault cost?</summary><p>NexVault includes 10 GB free. Paid storage starts at $1/month for 100 GB and scales by $1 for each additional 100 GB, up to 1 TB for $10/month.</p></details>
+    <details><summary>Are my files private?</summary><p>Files are private by default unless you choose to share them. NexVault does not manually review stored file contents or automatically scan them for their contents. Review the <a href="./privacy.html">Privacy Policy</a> for details about service data and infrastructure.</p></details>
+    <details><summary>Can I use NexVault with my own app?</summary><p>Yes. NexVault provides API access and scoped API keys for supported file operations. See the <a href="./developers">developer portal</a> for documentation and current capabilities.</p></details>
+    <details><summary>Can I import files from another cloud provider?</summary><p>We're working toward more import options. Check the workspace for integrations that are currently available; roadmap items are not necessarily live yet.</p></details>
+    <details><summary>Does NexVault replace Google Drive?</summary><p>That depends on your workflow. NexVault focuses on cloud file storage, straightforward pricing, privacy, and developer access. Google Drive offers a broader suite of collaborative productivity tools.</p></details>
+    <details><summary>Can I change my storage plan later?</summary><p>Plan changes depend on the billing options available in your NexVault account. Check the Shop area in the workspace for current upgrade and billing controls.</p></details>
+  </div></section>
+
   <section class="section" id="features">
     <div class="section-heading">
       <p class="eyebrow">WHAT YOU CAN DO</p>
@@ -171,6 +222,6 @@
   <div><a href="./terms.html">Terms</a><a href="./privacy.html">Privacy</a></div>
 </footer>
 <script src="./config.js"></script>
-<script src="./app.js"></script>
+<script src="./app.js?v=2"></script>
 </body>
 </html>
