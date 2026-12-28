@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithRedirect, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, GithubAuthProvider, signInWithRedirect, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 const config = window.NEXVAULT_CONFIG || {};
 const firebaseConfig = config.firebase || {};
@@ -22,7 +22,8 @@ function friendlyError(error) {
     "auth/popup-closed-by-user":"Google sign-in was closed before finishing.",
     "auth/popup-blocked":"Your browser blocked the Google sign-in window. Allow popups and try again.",
     "auth/unauthorized-domain":"This website domain is not authorized in Firebase Authentication.",
-    "auth/operation-not-allowed":"Google sign-in is not enabled in Firebase Authentication."
+    "auth/operation-not-allowed":"This sign-in method is not enabled in Firebase Authentication.",
+    "auth/account-exists-with-different-credential":"An account already exists with this email. Sign in using your original method first."
   };
   return map[code] || error?.message || "Something went wrong.";
 }
@@ -163,6 +164,21 @@ $("google-sign-in").addEventListener("click", async () => {
   try {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
+    await signInWithRedirect(auth, provider);
+  } catch (e) {
+    button.disabled = false;
+    message("auth-message", friendlyError(e), true);
+  }
+});
+
+$("github-sign-in").addEventListener("click", async () => {
+  const button = $("github-sign-in");
+  button.disabled = true;
+  message("auth-message", "Redirecting to GitHub…");
+  try {
+    const provider = new GithubAuthProvider();
+    provider.addScope("read:user");
+    provider.addScope("user:email");
     await signInWithRedirect(auth, provider);
   } catch (e) {
     button.disabled = false;
