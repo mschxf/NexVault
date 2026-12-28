@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, GithubAuthProvider, signInWithRedirect, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, GithubAuthProvider, signInWithRedirect, linkWithRedirect, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 const config = window.NEXVAULT_CONFIG || {};
 const firebaseConfig = config.firebase || {};
@@ -108,6 +108,97 @@ async function loadDrive() {
   if (currentFolder && !folders.some(f => f.id === currentFolder)) currentFolder = "";
   render(); message("workspace-message", "");
 }
+function renderLinkedAccounts() {
+  const providers = currentUser?.providerData || [];
+  const list = $("linked-account-list");
+  list.replaceChildren();
+  const names = { google.com: "Google", github.com: "GitHub", password: "Email and password" };
+  for (const provider of providers) {
+    const item = document.createElement("div");
+    item.className = "linked-account";
+    const name = document.createElement("strong");
+    name.textContent = names[provider.providerId] || provider.providerId;
+    const detail = document.createElement("span");
+    detail.textContent = provider.email || currentUser.email || "Connected";
+    const status = document.createElement("small");
+    status.textContent = "Connected";
+    item.append(name, detail, status);
+    list.append(item);
+  }
+  $("link-google").disabled = providers.some(p => p.providerId === "google.com");
+  $("link-github").disabled = providers.some(p => p.providerId === "github.com");
+}
+async function loadApiKeys() {
+  const data = await api("/api/v1/keys");
+  const list = $("api-key-list");
+  list.replaceChildren();
+  for (const key of data.keys || []) {
+    const item = document.createElement("div");
+    item.className = "api-key-item";
+    const info = document.createElement("div");
+    info.className = "api-key-info";
+    const name = document.createElement("strong");
+    name.textContent = key.name;
+    const meta = document.createElement("span");
+    const permissions = Array.isArray(key.permissions) ? key.permissions.join(", ") : "";
+    const expiry = key.expires_at ? "Expires " + new Date(Number(key.expires_at)).toLocaleDateString() : "No expiration";
+    meta.textContent = permissions + " · " + expiry + (key.scope_all ? " · All files" : " · Limited access");
+    const state = document.createElement("small");
+    state.textContent = key.revoked ? "Revoked" : "Active";
+    state.className = key.revoked ? "key-revoked" : "key-active";
+    info.append(name, meta, state);
+    const actions = document.createElement("div");
+    actions.className = "api-key-actions";
+    if (!key.revoked) {
+      const rename = document.createElement("button");
+      rename.type = "button";
+      rename.textContent = "Rename";
+      rename.addEventListener("click", async () => {
+        const nextName = window.prompt("New API key name", key.name);
+        if (!nextName || !nextName.trim() || nextName.trim() === key.name) return;
+        try {
+          await api("/api/v1/keys/" + encodeURIComponent(key.id), {method:"PATCH", json:{name:nextName.trim()}});
+          await loadApiKeys();
+          message("api-key-message", "API key renamed.");
+        } catch (e) { message("api-key-message", e.message, true); }
+      });
+      const revoke = document.createElement("button");
+      revoke.type = "button";
+      revoke.textContent = "Revoke";
+      revoke.className = "danger-button";
+      revoke.addEventListener("click", async () => {
+        if (!window.confirm("Revoke API key “" + key.name + "”? Apps using it will stop working.")) return;
+        try {
+          await api("/api/v1/keys/" + encodeURIComponent(key.id), {method:"DELETE"});
+          await loadApiKeys();
+          message("api-key-message", "API key revoked.");
+        } catch (e) { message("api-key-message", e.message, true); }
+      });
+      actions.append(rename, revoke);
+    }
+    item.append(info, actions);
+    list.append(item);
+  }
+  if (!list.children.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "You haven't created any API keys yet.";
+    list.append(empty);
+  }
+}
+async function linkAccount(providerName) {
+  const provider = providerName === "google" ? new GoogleAuthProvider() : new GithubAuthProvider();
+  if (providerName === "github") {
+    provider.addScope("read:user");
+    provider.addScope("user:email");
+  }
+  try {
+    message("linked-account-message", "Redirecting to " + (providerName === "google" ? "Google" : "GitHub") + "…");
+    await linkWithRedirect(currentUser, provider);
+  } catch (e) {
+    message("linked-account-message", friendlyError(e), true);
+  }
+}
 async function downloadFile(file) {
   try {
     const response = await api("/api/v1/files/" + encodeURIComponent(file.id) + "/download");
@@ -204,6 +295,33 @@ $("auth-toggle").addEventListener("click", () => {
   $("auth-password").autocomplete = creatingAccount ? "new-password" : "current-password";
   message("auth-message", "");
 });
+$("api-key-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const name = $("api-key-name").value.trim();
+  const permissions = [];
+  if ($("api-key-read").checked) permissions.push("files:read");
+  if ($("api-key-write").checked) permissions.push("files:write");
+  if (!permissions.length) { message("api-key-message", "Select at least one permission.", true); return; }
+  const button = $("api-key-form").querySelector("button[type=submit]");
+  button.disabled = true;
+  message("api-key-message", "Creating API key…");
+  try {
+    const days = $("api-key-expiry").value;
+    const result = await api("/api/v1/keys", {method:"POST", json:{name, permissions, expires_in_days:days || null}});
+    $("new-api-key-value").value = result.api_key;
+    $("new-api-key").hidden = false;
+    $("api-key-name").value = "";
+    await loadApiKeys();
+    message("api-key-message", "API key created.");
+  } catch (e) { message("api-key-message", e.message, true); }
+  finally { button.disabled = false; }
+});
+$("copy-api-key").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("new-api-key-value").value); $("copy-api-key").textContent = "Copied"; }
+  catch { $("new-api-key-value").select(); message("api-key-message", "Select and copy the key manually."); }
+});
+$("link-google").addEventListener("click", () => linkAccount("google"));
+$("link-github").addEventListener("click", () => linkAccount("github"));
 $("sign-out").addEventListener("click", () => signOut(auth));
 $("new-folder").addEventListener("click", createFolder);
 $("file-picker").addEventListener("change", e => uploadFiles(e.target.files));
@@ -221,9 +339,10 @@ if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.proj
       $("auth-view").hidden = !!user; $("drive-view").hidden = !user; $("sign-out").hidden = !user;
       $("account-email").textContent = user?.email || "";
       if (user) {
-        try { await loadDrive(); }
+        renderLinkedAccounts();
+        try { await Promise.all([loadDrive(), loadApiKeys()]); }
         catch(e) { message("workspace-message", e.message + " If this is a CORS error, add https://nexvault.cc to the Render CORS_ORIGIN setting.", true); }
-      } else { folders = []; files = []; currentFolder = ""; }
+      } else { folders = []; files = []; currentFolder = ""; $("api-key-list").replaceChildren(); $("linked-account-list").replaceChildren(); $("new-api-key").hidden = true; }
     });
   } catch(e) { message("auth-message", "Firebase setup error: " + friendlyError(e), true); }
 }
