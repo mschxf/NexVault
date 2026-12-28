@@ -230,6 +230,40 @@ app.get('/api/v1/share/:token', handlePublicShare);
 app.post('/api/v1/share/:token', handlePublicShare);
 
 app.use('/api/v1', requireAuth);
+app.get('/api/v1/legal/consent', async (req,res,next) => {
+  try {
+    if(req.user!.authType!=='firebase')return jsonError(res,403,'A NexVault account login is required');
+    await query(`CREATE TABLE IF NOT EXISTS user_legal_consents (
+      user_id TEXT PRIMARY KEY,
+      terms_version TEXT NOT NULL,
+      privacy_version TEXT NOT NULL,
+      accepted_at BIGINT NOT NULL
+    )`);
+    const result=await query('SELECT terms_version, privacy_version FROM user_legal_consents WHERE user_id=$1',[req.user!.uid]);
+    const row=result.rows[0];
+    res.json({accepted:!!row && row.terms_version==='2026-12-28' && row.privacy_version==='2026-12-28'});
+  } catch(error){next(error);}
+});
+app.post('/api/v1/legal/consent', async (req,res,next) => {
+  try {
+    if(req.user!.authType!=='firebase')return jsonError(res,403,'A NexVault account login is required');
+    const termsVersion=String(req.body?.terms_version||'');
+    const privacyVersion=String(req.body?.privacy_version||'');
+    if(termsVersion!=='2026-12-28'||privacyVersion!=='2026-12-28')return jsonError(res,400,'Please accept the current legal documents');
+    await query(`CREATE TABLE IF NOT EXISTS user_legal_consents (
+      user_id TEXT PRIMARY KEY,
+      terms_version TEXT NOT NULL,
+      privacy_version TEXT NOT NULL,
+      accepted_at BIGINT NOT NULL
+    )`);
+    await query(`INSERT INTO user_legal_consents (user_id,terms_version,privacy_version,accepted_at)
+      VALUES ($1,$2,$3,$4)
+      ON CONFLICT (user_id) DO UPDATE SET terms_version=EXCLUDED.terms_version,
+      privacy_version=EXCLUDED.privacy_version, accepted_at=EXCLUDED.accepted_at`,
+      [req.user!.uid,termsVersion,privacyVersion,Date.now()]);
+    res.json({accepted:true});
+  } catch(error){next(error);}
+});
 app.get('/api/v1/billing', async (req, res, next) => {
   try { if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');res.json(await getBillingSummary(req.user!.uid)); }
   catch(error){next(error);}
