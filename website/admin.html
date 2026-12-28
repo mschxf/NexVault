@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#05080f"><title>NexVault Admin</title>
+<link rel="icon" href="/assets/nexvault-mark.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/"><img src="/assets/nexvault-mark.svg" alt="">NEXVAULT<span>.</span></a><div><span id="admin-email"></span><button id="sign-out" class="quiet" hidden>Sign out</button></div></header>
+<main>
+<section id="login" class="login">
+<p class="eyebrow">NEXVAULT / RESTRICTED</p><h1>Admin sign in</h1><p>Sign in with an authorized NexVault administrator account.</p>
+<button id="google-login" class="primary">Continue with Google</button>
+<form id="email-form"><input id="email" type="email" placeholder="Email address" autocomplete="username" required><input id="password" type="password" placeholder="Password" autocomplete="current-password" required><button class="secondary" type="submit">Sign in</button></form>
+<p id="login-message" class="message" role="status"></p>
+</section>
+<section id="dashboard" hidden>
+<div class="heading"><div><p class="eyebrow">CONTROL CENTER</p><h1>Analytics overview</h1><p class="muted">Private operational metrics for NexVault.</p></div><button id="refresh" class="secondary">Refresh data</button></div>
+<p id="status" class="message" role="status"></p>
+<div class="cards">
+<article class="metric"><span>KNOWN USERS</span><strong id="users">—</strong><small>Accounts seen in NexVault activity</small></article>
+<article class="metric"><span>FILES STORED</span><strong id="files">—</strong><small>Non-vault file records</small></article>
+<article class="metric"><span>STORAGE USED</span><strong id="storage">—</strong><small>Recorded file sizes</small></article>
+<article class="metric"><span>UPLOADS</span><strong id="uploads">—</strong><small>Files marked uploaded</small></article>
+<article class="metric"><span>API ACTIVITY</span><strong id="requests">—</strong><small id="requests-sub">Recorded requests</small></article>
+<article class="metric"><span>ERROR RESPONSES</span><strong id="errors">—</strong><small>HTTP status 400 and above</small></article>
+</div>
+<div class="columns">
+<section class="panel"><div class="panel-head"><h2>Popular activity</h2><span>LAST 7 DAYS</span></div><div id="popular" class="rows"><p class="muted">Loading…</p></div></section>
+<section class="panel"><div class="panel-head"><h2>Recent events</h2><span>LATEST 30</span></div><div class="table-wrap"><table><thead><tr><th>Event</th><th>Route</th><th>Status</th><th>Time</th></tr></thead><tbody id="recent"></tbody></table></div></section>
+</div>
+<p class="footnote">Analytics records request routes, methods, response codes, event types, account IDs, and timestamps. NexVault does not collect file contents or filenames through this analytics system.</p>
+</section>
+</main>
+<script src="/config.js"></script><script type="module" src="/admin.js"></script>
+</body></html>
