@@ -16,7 +16,6 @@ const allowedOrigins = (process.env.CORS_ORIGIN || '')
 app.disable('x-powered-by');
 app.use(cors({
   origin(origin, callback) {
-    // Native desktop clients generally do not send an Origin header.
     if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
@@ -146,7 +145,6 @@ main{max-width:1128px;margin:auto;padding:0 24px}.hero{padding:66px 12px 42px;di
 
 app.get('/health', (_req, res) => res.json({ status: 'online', service: 'NexVault API' }));
 
-// Public files are streamed through this API; no B2 URL or credential is exposed.
 app.get('/api/v1/public/:id', async (req, res, next) => {
   try {
     const result = await query<{
@@ -162,7 +160,6 @@ app.get('/api/v1/public/:id', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-// Public share links are opaque, revocable tokens; file IDs are never exposed in the URL.
 async function handlePublicShare(req: Request, res: Response, next: NextFunction) {
   try {
     const token = Array.isArray(req.params.token) ? req.params.token[0] : req.params.token;
@@ -232,8 +229,6 @@ app.use('/api/v1', (req, res, next) => {
   next();
 });
 
-
-
 app.get('/api/v1/vault/status', async (req, res, next) => {
   try {
     if (req.user!.authType !== 'firebase') return jsonError(res, 403, 'Firebase login required');
@@ -288,7 +283,6 @@ app.delete('/api/v1/vault', async (req, res, next) => {
       [req.user!.uid]
     );
 
-    // S3 DeleteObject is idempotent, so a retry safely handles a partial B2 deletion.
     for (const file of files.rows) {
       await permanentlyDeleteObject(file.object_key);
     }
@@ -364,7 +358,6 @@ app.post('/api/v1/vault/uploads', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-// Folder listing and creation. Folders are metadata only; deleting files is intentionally unsupported.
 app.get('/api/v1/folders', async (req, res, next) => {
   try {
     const result = await query('SELECT id, name, parent_id, created_at FROM folders WHERE user_id = $1 ORDER BY name ASC', [req.user!.uid]);
@@ -409,7 +402,6 @@ app.patch('/api/v1/files/:id/folder', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-// Text editor save endpoint. Existing file objects are overwritten in place; no delete endpoint is provided.
 app.patch('/api/v1/files/:id/content', async (req, res, next) => {
   try {
     if (!hasPermission(req, 'files:write')) return jsonError(res, 403, 'Forbidden');
@@ -430,7 +422,6 @@ app.patch('/api/v1/files/:id/content', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-// Storage dashboard summary.
 app.get('/api/v1/dashboard', async (req, res, next) => {
   try {
     if (!hasPermission(req, 'files:read')) return jsonError(res, 403, 'Forbidden');
@@ -444,7 +435,6 @@ app.get('/api/v1/dashboard', async (req, res, next) => {
   } catch(error){next(error);}
 });
 
-// Star and unstar files or folders.
 app.get('/api/v1/stars', async(req,res,next)=>{
   try {
     if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');
@@ -474,7 +464,6 @@ app.delete('/api/v1/stars/:type/:id',async(req,res,next)=>{
   }catch(error){next(error);}
 });
 
-// API key request history (only requests authenticated by an API key are recorded).
 app.get('/api/v1/activity',async(req,res,next)=>{
   try{
     if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');
@@ -486,7 +475,6 @@ app.get('/api/v1/activity',async(req,res,next)=>{
   }catch(error){next(error);}
 });
 
-// Create and revoke expiring/password-protected share links.
 app.post('/api/v1/files/:id/shares',async(req,res,next)=>{
   try{
     if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');
@@ -566,9 +554,6 @@ app.post('/api/v1/keys', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-
-// List API keys for the authenticated Firebase account.
-// API keys themselves are never stored in plaintext or returned by this endpoint.
 app.get('/api/v1/keys', async (req, res, next) => {
   try {
     if (req.user!.authType !== 'firebase') {
@@ -589,7 +574,6 @@ app.get('/api/v1/keys', async (req, res, next) => {
   }
 });
 
-// Rename one of the authenticated user's API keys.
 app.patch('/api/v1/keys/:id', async (req, res, next) => {
   try {
     if (req.user!.authType !== 'firebase') {
@@ -654,8 +638,6 @@ app.patch('/api/v1/keys/:id', async (req, res, next) => {
   }
 });
 
-// Revoke one of the authenticated user's API keys.
-// Ownership is checked in the UPDATE so another user's key cannot be revoked.
 app.delete('/api/v1/keys/:id', async (req, res, next) => {
   try {
     if (req.user!.authType !== 'firebase') {
@@ -680,7 +662,6 @@ app.delete('/api/v1/keys/:id', async (req, res, next) => {
   }
 });
 
-// Permanently delete one owned Drive file and all of its Backblaze B2 versions.
 app.delete('/api/v1/files/:id', async (req, res, next) => {
   let client: import('pg').PoolClient | undefined;
   try {
@@ -694,8 +675,6 @@ app.delete('/api/v1/files/:id', async (req, res, next) => {
     const file = found.rows[0];
     if (!file) return jsonError(res, 404, 'File not found');
 
-    // Remove all versions because the Backblaze bucket keeps previous versions.
-    // If the database step later fails, retrying this idempotent deletion is safe.
     await permanentlyDeleteObject(file.object_key);
 
     client = await pool.connect();
@@ -738,7 +717,6 @@ app.get('/api/v1/files', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-// Step 1: create metadata. Step 2: PUT raw bytes to the returned upload_endpoint.
 app.post('/api/v1/uploads', async (req, res, next) => {
   try {
     if (!hasPermission(req, 'files:write')) return jsonError(res, 403, 'Forbidden');
@@ -778,7 +756,6 @@ app.post('/api/v1/uploads', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-// Stream the raw HTTP request body to B2. Do not add express.raw/json middleware here.
 app.put('/api/v1/files/:id/content', async (req, res, next) => {
   let objectKey: string | undefined;
   try {
