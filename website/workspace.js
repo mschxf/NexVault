@@ -350,7 +350,7 @@ $("file-search").addEventListener("input", render);
 
 function showSidebarPage(id){
   const main=document.querySelector(".workspace-main");
-  main.querySelector("#files-area").style.display=id==="files"?"block":"none";
+  main.querySelector("#files-area").style.display=id==="files-area"?"block":"none";
   main.querySelectorAll(".workspace-extra").forEach(el=>el.style.display=el.id===id?"block":"none");
   $("api-keys-section").style.display=id==="api-keys-section"?"block":"none";
   $("settings-section").style.display=id==="settings-section"?"block":"none";
@@ -493,7 +493,7 @@ if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.proj
       $("account-email").textContent = user?.email || "";
       if (user) {
         renderLinkedAccounts();
-        try { await Promise.all([loadDrive(), loadApiKeys()]); showSidebarPage("files"); }
+        try { await Promise.all([loadDrive(), loadApiKeys()]); showSidebarPage("files-area"); }
         catch(e) { message("workspace-message", e.message + " If this is a CORS error, add https://nexvault.cc to the Render CORS_ORIGIN setting.", true); }
       } else { vaultToken = ""; folders = []; files = []; currentFolder = ""; $("api-key-list").replaceChildren(); $("linked-account-list").replaceChildren(); $("new-api-key").hidden = true; }
     });
