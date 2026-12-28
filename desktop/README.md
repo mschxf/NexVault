@@ -1,42 +1,26 @@
-# NexVault Desktop (Electron)
+# NexVault Desktop
 
-The NexVault desktop app is built with Electron and uses the same NexVault workspace as the website.
+NexVault Desktop opens the NexVault workspace and adds Windows-native tools.
 
 ## Features
+- NexVault account sign-in and hosted workspace
+- Choose a local folder for automatic upload monitoring
+- Windows notifications for sync successes and errors
+- Open local files with their Windows default viewer
+- CLI for listing, uploading, downloading, and initial folder uploads
 
-- Native Windows desktop window and installer
-- Uses the NexVault web workspace at https://nexvault.cc/app.html
-- Sign in with the same NexVault account used on the website
-- Reuses the website's file browser, uploads, previews, Personal Vault, API keys, sharing, and settings
-- Google sign-in popups are supported
-- External links open in the system browser
-- Node.js integration is disabled in the workspace renderer for security
+## Folder sync
+Sign in, open **Settings → Desktop sync**, and choose a folder. Existing files are uploaded when sync starts; new and changed files are uploaded privately to the root of your NexVault drive.
 
-## Requirements
+**This first version is upload-only.** It does not download remote changes, mirror folder structure, or delete cloud files when local files are deleted. Avoid selecting folders containing secrets or files you do not want uploaded. Do not select your entire user profile, Windows folder, or application folders. Sync runs while the desktop app is open. Use **File → Stop folder sync** to stop it.
 
-- Windows 10 or 11
-- Node.js 22 or newer (for development/building)
+## CLI
+Requires Node.js 22 or newer. From PowerShell in the repository: change to the desktop folder, run npm install, then npm link. Set your API key with: $env:NEXVAULT_API_KEY = "nv_your_api_key". Commands: nexvault list; nexvault upload .\hello.txt; nexvault download FILE_ID .\downloaded-file.txt; nexvault sync .\MyFolder.
 
-## Run in development
+Create a restricted API key in NexVault **Settings → API Keys** and grant only the permissions needed. The CLI sync command performs a one-time upload; ongoing monitoring is provided by the desktop app.
 
-From the repository root:
+## Build
+From the desktop folder run npm install, then npm run dist. Outputs are written to desktop/release (NSIS installer and portable executable).
 
-```powershell
-cd desktop
-npm install
-npm start
-```
-
-## Build Windows installers
-
-```powershell
-cd desktop
-npm install
-npm run dist
-```
-
-Build outputs are written to `desktop/release`. The build produces an NSIS installer and a portable executable.
-
-## Important
-
-The desktop app currently loads the hosted NexVault workspace, so an internet connection is required. Website updates are reflected in the desktop app without rebuilding the Electron executable. Account authentication and file operations continue to use NexVault's existing hosted services.
+## Notes
+The workspace requires an internet connection. Website updates appear without rebuilding Electron. Keep API keys private and never paste them into public logs or source code.
