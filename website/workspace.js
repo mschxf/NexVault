@@ -533,23 +533,63 @@ if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.proj
 } else {
   try {
     const app = initializeApp(firebaseConfig); auth = getAuth(app);
-    onAuthStateChanged(auth, async user => {
-      currentUser = user;
-      $("auth-view").hidden = !!user; $("drive-view").hidden = !user; $("sign-out").hidden = !user; $("header-settings").hidden = !user;
-      $("account-email").textContent = user?.email || "";
-      if (user) {
-        renderLinkedAccounts();
-        try {
-          await Promise.all([loadDrive(),loadApiKeys(),loadBilling()]);
-          showSidebarPage("files-area");
-          if(new URLSearchParams(window.location.search).get("billing")==="return"){
-            showSidebarPage("storage-area");
-            message("billing-message","Payment submitted. Stripe is confirming your subscription; storage updates automatically after confirmation.");
-            let count=0;const refresh=async()=>{await loadBilling();if(++count<5)setTimeout(refresh,2500);};setTimeout(refresh,1500);
-          }
-        }
-        catch(e) { message("workspace-message", e.message + " If this is a CORS error, add https://nexvault.cc to the Render CORS_ORIGIN setting.", true); }
-      } else { vaultToken = ""; folders = []; files = []; currentFolder = ""; $("api-key-list").replaceChildren(); $("linked-account-list").replaceChildren(); $("new-api-key").hidden = true; }
-    });
+    async function loadWorkspaceAfterConsent() {
+  $("terms-modal").hidden = true;
+  $("drive-view").hidden = false;
+  try {
+    renderLinkedAccounts();
+    await Promise.all([loadDrive(),loadApiKeys(),loadBilling()]);
+    showSidebarPage("files-area");
+    if(new URLSearchParams(window.location.search).get("billing")==="return"){
+      showSidebarPage("storage-area");
+      message("billing-message","Payment submitted. Stripe is confirming your subscription; storage updates automatically after confirmation.");
+      let count=0;const refresh=async()=>{await loadBilling();if(++count<5)setTimeout(refresh,2500);};setTimeout(refresh,1500);
+    }
+  } catch(e) { message("workspace-message", e.message + " If this is a CORS error, add https://nexvault.cc to the Render CORS_ORIGIN setting.", true); }
+}
+$("legal-agree-checkbox").addEventListener("change", () => {
+  $("legal-agree-button").disabled = !$("legal-agree-checkbox").checked;
+});
+$("legal-agree-button").addEventListener("click", async () => {
+  const button=$("legal-agree-button");
+  if(!$("legal-agree-checkbox").checked || !currentUser)return;
+  button.disabled=true;
+  message("legal-modal-message","Saving your agreement…");
+  try {
+    await api("/api/v1/legal/consent",{method:"POST",json:{terms_version:"2026-12-28",privacy_version:"2026-12-28"}});
+    await loadWorkspaceAfterConsent();
+  } catch(e) {
+    message("legal-modal-message",e.message+" Please try again.",true);
+    button.disabled=false;
+  }
+});
+$("legal-signout-button").addEventListener("click",()=>signOut(auth));
+onAuthStateChanged(auth, async user => {
+  currentUser = user;
+  $("auth-view").hidden = !!user;
+  $("drive-view").hidden = true;
+  $("terms-modal").hidden = true;
+  $("sign-out").hidden = !user;
+  $("header-settings").hidden = !user;
+  $("account-email").textContent = user?.email || "";
+  if(user) {
+    try {
+      const consent=await api("/api/v1/legal/consent");
+      if(consent.accepted) await loadWorkspaceAfterConsent();
+      else {
+        $("terms-modal").hidden=false;
+        $("legal-agree-checkbox").checked=false;
+        $("legal-agree-button").disabled=true;
+        message("legal-modal-message","Please review the documents and agree to continue.");
+      }
+    } catch(e) {
+      message("auth-message","Could not verify your Terms of Service agreement: "+e.message,true);
+      await signOut(auth);
+    }
+  } else {
+    vaultToken="";folders=[];files=[];currentFolder="";
+    $("api-key-list").replaceChildren();$("linked-account-list").replaceChildren();$("new-api-key").hidden=true;
+  }
+});;
   } catch(e) { message("auth-message", "Firebase setup error: " + friendlyError(e), true); }
 }
