@@ -11,8 +11,13 @@ let syncWatcher = null, syncRoot = "", syncToken = "", syncBusy = new Set(), syn
 function isNexVaultUrl(value) {
   try { const u = new URL(value); return u.protocol === "https:" && (u.hostname === APP_HOST || u.hostname.endsWith("." + APP_HOST)); } catch { return false; }
 }
-function isGoogleAuthUrl(value) {
-  try { const u = new URL(value); return u.protocol === "https:" && (u.hostname === "accounts.google.com" || u.hostname === "oauth2.googleapis.com" || u.hostname.endsWith(".google.com")); } catch { return false; }
+function isAuthProviderUrl(value) {
+  try {
+    const u = new URL(value);
+    if (u.protocol !== "https:") return false;
+    const host = u.hostname.toLowerCase();
+    return host === "accounts.google.com" || host === "oauth2.googleapis.com" || host === "github.com" || host.endsWith(".google.com") || host.endsWith(".firebaseapp.com") || host.endsWith(".web.app");
+  } catch { return false; }
 }
 function notify(title, body) { if (Notification.isSupported()) new Notification({ title, body }).show(); }
 function safeRelative(root, target) {
@@ -120,12 +125,12 @@ function createWindow() {
   });
   mainWindow.once("ready-to-show", () => mainWindow.show());
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isGoogleAuthUrl(url)) return { action: "allow", overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
+    if (isAuthProviderUrl(url)) return { action: "allow", overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
     if (!isNexVaultUrl(url)) shell.openExternal(url);
     return { action: "deny" };
   });
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (isNexVaultUrl(url) || isGoogleAuthUrl(url)) return;
+    if (isNexVaultUrl(url) || isAuthProviderUrl(url)) return;
     event.preventDefault(); shell.openExternal(url);
   });
   mainWindow.loadURL(APP_URL);
