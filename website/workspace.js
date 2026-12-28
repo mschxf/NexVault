@@ -356,7 +356,7 @@ async function loadBilling(){
     const sub=b.subscription;
     $("billing-plan-detail").textContent=sub?(sub.cancel_at_period_end?"Your plan is scheduled to end after this billing period.":"Your "+sub.storage_gb+" GB subscription is "+sub.status+"."):"Free plan · 10 GB";
     $("manage-subscription").hidden=!b.customer_id;
-    const prices={20:3,30:6,40:9,50:12,60:15,70:18,80:21,90:24,100:27};
+    const prices=Object.fromEntries(Array.from({length:10},(_,index)=>[(index+1)*100,index+1]));
     const grid=$("storage-plan-grid");grid.replaceChildren();
     for(const size of Object.keys(prices).map(Number)){
       const card=document.createElement("article");card.className="storage-plan-card";
