@@ -53,6 +53,7 @@
         <button class="side-tab" data-target="activity-area">◷ <span>Activity</span></button>
         <button class="side-tab" data-target="vault-area">▣ <span>Personal Vault</span></button>
         <button class="side-tab" data-target="storage-area">◈ <span>Shop</span></button>
+        <button class="side-tab" data-target="apps-area">▦ <span>Apps</span></button>
         <div class="sidebar-label sidebar-account-label">ACCOUNT</div>
         <button class="side-tab" data-target="api-keys-section">⌘ <span>API Keys</span></button>
         <button class="side-tab" data-target="settings-section">⚙ <span>Settings</span></button>
@@ -90,6 +91,31 @@
           <div class="settings-card"><div class="vault-upload-row"><div><h2>Vault files</h2><p class="settings-description">Files stored here are private and separate from My Drive.</p></div><label class="button upload-button">↑ Upload to Vault<input id="vault-file-picker" type="file" multiple hidden></label></div><p id="vault-message" class="workspace-message" role="status"></p><div id="vault-file-list" class="vault-file-list"></div></div>
         </div>
       </section>
+      <section class="workspace-extra" id="apps-area">
+        <p class="eyebrow">NEXVAULT ECOSYSTEM</p>
+        <h1>Apps</h1>
+        <p class="drive-subtitle">Connect tools and build integrations around your NexVault storage.</p>
+        <div class="apps-overview settings-card">
+          <div><span class="billing-label">YOUR INTEGRATIONS</span><strong>Build with the NexVault API</strong><p class="settings-description">Create a dedicated API key for each app or automation, then choose exactly which permissions and files it can access.</p></div>
+          <button id="apps-create-key" class="button" type="button">＋ Create API key</button>
+        </div>
+        <div class="apps-section-heading"><div><p class="eyebrow">AVAILABLE NOW</p><h2>Build your own app</h2></div><span class="apps-status">READY</span></div>
+        <div class="apps-grid">
+          <article class="app-card">
+            <div class="app-icon custom-app-icon">⌘</div>
+            <div class="app-card-content"><h3>Custom API integration</h3><p>Connect your own software, scripts, websites, and automations using the NexVault REST API.</p><span class="app-tag available">Available now</span></div>
+            <button class="secondary-button app-action" type="button" data-app-action="api">Set up integration</button>
+          </article>
+        </div>
+        <div class="apps-section-heading"><div><p class="eyebrow">IN THE WORKS</p><h2>More apps coming</h2></div><span class="apps-status upcoming">COMING SOON</span></div>
+        <div class="apps-grid">
+          <article class="app-card"><div class="app-icon github-app">GH</div><div class="app-card-content"><h3>GitHub</h3><p>Connect repositories and automate file workflows.</p><span class="app-tag upcoming">Coming soon</span></div></article>
+          <article class="app-card"><div class="app-icon discord-app">◉</div><div class="app-card-content"><h3>Discord</h3><p>Bring file notifications and sharing into your servers.</p><span class="app-tag upcoming">Coming soon</span></div></article>
+          <article class="app-card"><div class="app-icon cloud-app">☁</div><div class="app-card-content"><h3>Dropbox</h3><p>Explore a future connection for moving files between services.</p><span class="app-tag upcoming">Coming soon</span></div></article>
+          <article class="app-card"><div class="app-icon cloud-app">▤</div><div class="app-card-content"><h3>OneDrive</h3><p>Explore a future connection for Microsoft cloud files.</p><span class="app-tag upcoming">Coming soon</span></div></article>
+        </div>
+        <div class="apps-note"><strong>Security first</strong><p>Only create API keys for apps you trust. Give each key the minimum permissions and file/folder access it needs. You can revoke a key from the API Keys section at any time.</p></div>
+      </section>
       <section class="workspace-extra" id="storage-area">
         <p class="eyebrow">NEXVAULT SHOP</p><h1>Shop</h1>
         <p class="drive-subtitle">Your account includes 10 GB free. Upgrade whenever you need more space.</p>
@@ -119,5 +145,5 @@
     </div>
   </section>
 </main>
-<script src="https://js.stripe.com/v3/"></script><script src="/config.js?v=9"></script><script type="module" src="/workspace.js?v=16"></script>
+<script src="https://js.stripe.com/v3/"></script><script src="/config.js?v=9"></script><script type="module" src="/workspace.js?v=17"></script>
 </body></html>
