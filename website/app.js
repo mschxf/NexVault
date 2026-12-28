@@ -4,7 +4,19 @@
   const label = document.getElementById("download-label");
   const message = document.getElementById("download-message");
   const year = document.getElementById("year");
-  if (year) year.textContent = new Date().getFullYear();\n\n  const slider = document.getElementById("storage-slider");\n  const amount = document.getElementById("storage-amount");\n  const price = document.getElementById("storage-price");\n  const updatePrice = () => {\n    if (!slider || !amount || !price) return;\n    const gb = Number(slider.value);\n    amount.textContent = gb >= 1000 ? "1 TB" : `${gb} GB`;\n    price.innerHTML = `${Math.round(gb / 100)}<span>/mo</span>`;\n    slider.setAttribute("aria-valuetext", `${gb} gigabytes, ${Math.round(gb / 100)} dollars per month`);\n  };\n  if (slider) { slider.addEventListener("input", updatePrice); updatePrice(); }
+  if (year) year.textContent = new Date().getFullYear();
+
+  const slider = document.getElementById("storage-slider");
+  const amount = document.getElementById("storage-amount");
+  const price = document.getElementById("storage-price");
+  const updatePrice = () => {
+    if (!slider || !amount || !price) return;
+    const gb = Number(slider.value);
+    amount.textContent = gb >= 1000 ? "1 TB" : `${gb} GB`;
+    price.innerHTML = `${Math.round(gb / 100)}<span>/mo</span>`;
+    slider.setAttribute("aria-valuetext", `${gb} gigabytes, ${Math.round(gb / 100)} dollars per month`);
+  };
+  if (slider) { slider.addEventListener("input", updatePrice); updatePrice(); }
 
   const setMessage = (text, isError = false) => {
     message.textContent = text;
