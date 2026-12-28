@@ -20,7 +20,8 @@ function friendlyError(error) {
     "auth/too-many-requests":"Too many attempts. Please wait and try again.",
     "auth/network-request-failed":"Network error. Check your connection.",
     "auth/popup-closed-by-user":"Google sign-in was closed before finishing.",
-    "auth/popup-blocked":"Your browser blocked the Google sign-in window. Allow popups and try again.",
+    "auth/popup-blocked":"The sign-in window was blocked. Allow popups and try again.",
+    "auth/operation-not-supported-in-this-environment":"This sign-in method is not supported in this window. Try email sign-in or update the desktop app.",
     "auth/unauthorized-domain":"This website domain is not authorized in Firebase Authentication.",
     "auth/operation-not-allowed":"This sign-in method is not enabled in Firebase Authentication.",
     "auth/account-exists-with-different-credential":"An account already exists with this email. Sign in using your original method first."
@@ -385,12 +386,13 @@ $("github-sign-in").addEventListener("click", async () => {
   const button = $("github-sign-in");
   button.disabled = true;
   
-  message("auth-message", "Redirecting to GitHub…");
+  message("auth-message", "Signing in with GitHub…");
   try {
     const provider = new GithubAuthProvider();
     provider.addScope("read:user");
     provider.addScope("user:email");
-    await signInWithRedirect(auth, provider);
+    if (window.nexvaultDesktop?.isDesktop) await signInWithPopup(auth, provider);
+    else await signInWithRedirect(auth, provider);
   } catch (e) {
     button.disabled = false;
     message("auth-message", friendlyError(e), true);
