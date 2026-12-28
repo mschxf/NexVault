@@ -4,16 +4,44 @@
   "description": "NexVault desktop app and command-line client",
   "private": true,
   "main": "main.js",
-  "bin": { "nexvault": "cli.js" },
-  "scripts": { "start": "electron .", "dist": "electron-builder --win nsis portable", "cli": "node cli.js" },
-  "devDependencies": { "electron": "^39.2.7", "electron-builder": "^26.4.0" },
+  "bin": {
+    "nexvault": "cli.js"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable",
+    "cli": "node cli.js"
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.4.0"
+  },
   "build": {
     "appId": "cc.nexvault.desktop",
     "productName": "NexVault",
-    "directories": { "output": "release" },
-    "files": ["main.js", "preload.js", "cli.js", "package.json"],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "cli.js",
+      "package.json"
+    ],
     "asar": true,
-    "win": { "target": ["nsis", "portable"], "artifactName": "NexVault-\${version}-\${arch}.\${ext}" },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "artifactName": "NexVault-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }
