@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, GithubAuthProvider, signInWithRedirect, linkWithRedirect, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, GithubAuthProvider, signInWithRedirect, signInWithPopup, linkWithRedirect, linkWithPopup, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 const config = window.NEXVAULT_CONFIG || {};
 const firebaseConfig = config.firebase || {};
@@ -311,7 +311,8 @@ async function linkAccount(providerName) {
   }
   try {
     message("linked-account-message", "Redirecting to " + (providerName === "google" ? "Google" : "GitHub") + "…");
-    await linkWithRedirect(currentUser, provider);
+    if (window.nexvaultDesktop?.isDesktop) await linkWithPopup(currentUser, provider);
+    else await linkWithRedirect(currentUser, provider);
   } catch (e) {
     message("linked-account-message", friendlyError(e), true);
   }
@@ -372,7 +373,8 @@ $("google-sign-in").addEventListener("click", async () => {
   try {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
-    await signInWithRedirect(auth, provider);
+    if (window.nexvaultDesktop?.isDesktop) await signInWithPopup(auth, provider);
+    else await signInWithRedirect(auth, provider);
   } catch (e) {
     button.disabled = false;
     message("auth-message", friendlyError(e), true);
