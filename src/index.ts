@@ -638,6 +638,27 @@ app.patch('/api/v1/keys/:id', async (req, res, next) => {
   }
 });
 
+app.delete('/api/v1/keys/:id/permanent', async (req, res, next) => {
+  try {
+    if (req.user!.authType !== 'firebase') {
+      return jsonError(res, 403, 'Firebase login required');
+    }
+
+    const result = await query(
+      'DELETE FROM api_keys WHERE id = $1 AND user_id = $2 AND revoked = TRUE RETURNING id',
+      [req.params.id, req.user!.uid]
+    );
+
+    if (result.rowCount === 0) {
+      return jsonError(res, 404, 'Revoked API key not found');
+    }
+
+    res.json({ success: true, deleted: true, message: 'API key permanently deleted' });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.delete('/api/v1/keys/:id', async (req, res, next) => {
   try {
     if (req.user!.authType !== 'firebase') {
