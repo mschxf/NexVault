@@ -43,3 +43,20 @@
 
 .workspace-layout{display:grid;grid-template-columns:205px minmax(0,1fr);gap:30px;align-items:start}.workspace-sidebar{position:sticky;top:22px;display:flex;flex-direction:column;gap:5px;padding:12px 10px;border:1px solid var(--line);background:var(--surface);border-radius:5px}.sidebar-label{padding:9px 10px 7px;color:var(--subtle);font:9px "DM Mono",monospace;letter-spacing:1px}.sidebar-account-label{margin-top:18px}.side-tab{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--muted);font:600 11px Manrope;text-align:left;cursor:pointer}.side-tab:hover{background:#101c2c;color:var(--text)}.side-tab.active{border-color:#29496d;background:#10233a;color:#b9d8ff}.workspace-main{min-width:0}.workspace-extra{display:none}.workspace-extra h1{font-size:30px;margin:0 0 14px}.sidebar-list{display:grid;gap:9px;margin-top:20px}.sidebar-list>div{padding:13px;border:1px solid var(--line);background:var(--surface);font-size:11px;color:var(--muted)}@media(max-width:850px){.workspace-layout{grid-template-columns:1fr;gap:18px}.workspace-sidebar{position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.sidebar-label{grid-column:1/-1}.sidebar-account-label{margin-top:4px}}@media(max-width:520px){.workspace-sidebar{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .account-details-card{margin-bottom:12px}.account-detail-row{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid var(--line);font-size:11px}.account-detail-row:last-child{border-bottom:0}.account-detail-row span{color:var(--muted)}.account-detail-row strong{color:var(--text);font-weight:600;text-align:right;overflow-wrap:anywhere}.workspace-account{gap:8px}.workspace-account .quiet-button{white-space:nowrap}@media(max-width:520px){.workspace-account{gap:6px}.workspace-account .quiet-button{padding:8px;font-size:10px}.workspace-account #account-email{max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+
+.vault-auth-card{margin-top:18px}
+.vault-auth-form{display:grid;gap:14px;max-width:440px}
+.vault-auth-form label{display:grid;gap:7px;color:var(--muted);font-size:13px}
+.vault-auth-form input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit}
+.vault-toolbar,.vault-upload-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.vault-toolbar{padding:18px 2px}
+.vault-toolbar p,.vault-upload-row p{margin:5px 0 0}
+.vault-file-list{display:grid;gap:10px;margin-top:14px}
+.vault-file-item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-top:1px solid var(--line)}
+.vault-file-info{display:grid;gap:5px;min-width:0}
+.vault-file-info strong{overflow-wrap:anywhere}
+.vault-file-info small{color:var(--muted)}
+.vault-file-actions{display:flex;gap:8px;flex-shrink:0}
+.vault-file-actions button{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);padding:8px 11px;cursor:pointer}
+.vault-file-actions .danger-button{color:var(--danger,#f87171)}
+@media(max-width:600px){.vault-toolbar,.vault-upload-row,.vault-file-item{align-items:flex-start;flex-direction:column}.vault-file-actions{width:100%}}
