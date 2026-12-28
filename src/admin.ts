@@ -1,4 +1,5 @@
 import type { Express, Request, Response, NextFunction } from 'express';
+import { randomUUID } from 'node:crypto';
 import { query } from './database.js';
 
 const adminIds = new Set((process.env.ADMIN_UIDS || '').split(',').map(value => value.trim()).filter(Boolean));
@@ -12,15 +13,25 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
 }
 
 export function registerAdminRoutes(app: Express) {
+  const analyticsReady = query(`CREATE TABLE IF NOT EXISTS analytics_events (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    event_name TEXT NOT NULL,
+    route TEXT NOT NULL DEFAULT '',
+    method TEXT NOT NULL DEFAULT '',
+    status_code INTEGER NOT NULL DEFAULT 0,
+    created_at BIGINT NOT NULL
+  )`);
+
   app.use('/api/v1', (req, res, next) => {
     const user = req.user;
     const path = req.path;
     if (!user || user.authType !== 'firebase' || path.startsWith('/admin/') || path === '/analytics/event') return next();
     res.on('finish', () => {
-      void query(
-        'INSERT INTO analytics_events (id, user_id, event_name, route, method, status_code, created_at) VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, $6)',
-        [user.uid, 'api_request', path.slice(0, 240), req.method, res.statusCode, Date.now()]
-      ).catch(error => console.error('Analytics event logging failed:', error));
+      void analyticsReady.then(() => query(
+        'INSERT INTO analytics_events (id, user_id, event_name, route, method, status_code, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        [randomUUID(), user.uid, 'api_request', path.slice(0, 240), req.method, res.statusCode, Date.now()]
+      )).catch(error => console.error('Analytics event logging failed:', error));
     });
     next();
   });
@@ -31,9 +42,10 @@ export function registerAdminRoutes(app: Express) {
       const allowed = new Set(['workspace_opened', 'upload_started', 'upload_completed', 'download_started', 'dropbox_import_started']);
       const eventName = String(req.body?.event_name || '');
       if (!allowed.has(eventName)) return res.status(400).json({ error: 'Unsupported analytics event' });
+      await analyticsReady;
       await query(
-        'INSERT INTO analytics_events (id, user_id, event_name, route, method, status_code, created_at) VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, $6)',
-        [req.user.uid, eventName, '', 'EVENT', 200, Date.now()]
+        'INSERT INTO analytics_events (id, user_id, event_name, route, method, status_code, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        [randomUUID(), req.user.uid, eventName, '', 'EVENT', 200, Date.now()]
       );
       res.status(202).json({ recorded: true });
     } catch (error) { next(error); }
@@ -41,15 +53,7 @@ export function registerAdminRoutes(app: Express) {
 
   app.get('/api/v1/admin/analytics', requireAdmin, async (_req, res, next) => {
     try {
-      await query(`CREATE TABLE IF NOT EXISTS analytics_events (
-        id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL,
-        event_name TEXT NOT NULL,
-        route TEXT NOT NULL DEFAULT '',
-        method TEXT NOT NULL DEFAULT '',
-        status_code INTEGER NOT NULL DEFAULT 0,
-        created_at BIGINT NOT NULL
-      )`);
+      await analyticsReady;
       const [storage, activity, users, errors, popular] = await Promise.all([
         query(`SELECT COUNT(*)::int AS file_count, COALESCE(SUM(size),0)::bigint AS storage_bytes,
           COUNT(*) FILTER (WHERE uploaded = TRUE)::int AS uploaded_count
