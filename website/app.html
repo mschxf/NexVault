@@ -42,6 +42,21 @@
   </section>
 
   <section id="drive-view" hidden>
+    <div class="workspace-layout">
+      <aside class="workspace-sidebar">
+        <div class="sidebar-label">WORKSPACE</div>
+        <button class="side-tab active" data-target="files-area">▤ <span>Files</span></button>
+        <button class="side-tab" data-target="uploads-area">↑ <span>Uploads</span></button>
+        <button class="side-tab" data-target="starred-area">☆ <span>Starred</span></button>
+        <button class="side-tab" data-target="shares-area">↗ <span>Shares</span></button>
+        <button class="side-tab" data-target="activity-area">◷ <span>Activity</span></button>
+        <button class="side-tab" data-target="vault-area">▣ <span>Personal Vault</span></button>
+        <div class="sidebar-label sidebar-account-label">ACCOUNT</div>
+        <button class="side-tab" data-target="api-keys-section">⌘ <span>API Keys</span></button>
+        <button class="side-tab" data-target="settings-section">⚙ <span>Settings</span></button>
+      </aside>
+      <div class="workspace-main">
+      <div id="files-area">
     <div class="drive-heading"><div><p class="eyebrow">YOUR STORAGE</p><h1>My Drive</h1><p class="drive-subtitle">Your files, available in the browser.</p></div>
       <div class="drive-actions"><button id="new-folder" class="secondary-button" type="button">＋ New folder</button><label class="button upload-button">↑ Upload files<input id="file-picker" type="file" multiple hidden></label></div>
     </div>
@@ -51,6 +66,12 @@
     <section class="drive-section"><div class="drive-section-heading"><h2>Folders</h2><span id="folder-count">0</span></div><div id="folder-grid" class="folder-grid"></div></section>
     <section class="drive-section"><div class="drive-section-heading"><h2>Files</h2><span id="file-count">0</span></div><div class="file-table-wrap"><table class="file-table"><thead><tr><th>Name</th><th>Size</th><th>Added</th><th class="actions-heading">Actions</th></tr></thead><tbody id="file-list"></tbody></table></div><p id="empty-state" class="empty-state" hidden>No files in this folder yet. Upload a file to get started.</p></section>
 
+      </div>
+      <section class="workspace-extra" id="uploads-area"><p class="eyebrow">TRANSFER CENTER</p><h1>Uploads</h1><p class="drive-subtitle">Upload files to your current folder.</p><label class="button upload-button">↑ Upload files<input id="sidebar-file-picker" type="file" multiple hidden></label><p class="empty-state">Your uploads are private by default.</p></section>
+      <section class="workspace-extra" id="starred-area"><p class="eyebrow">QUICK ACCESS</p><h1>Starred</h1><div id="sidebar-starred-list" class="sidebar-list"></div></section>
+      <section class="workspace-extra" id="shares-area"><p class="eyebrow">SHARING</p><h1>Shares</h1><div id="sidebar-shares-list" class="sidebar-list"></div></section>
+      <section class="workspace-extra" id="activity-area"><p class="eyebrow">SECURITY</p><h1>Activity</h1><div id="sidebar-activity-list" class="sidebar-list"></div></section>
+      <section class="workspace-extra" id="vault-area"><p class="eyebrow">PRIVATE STORAGE</p><h1>Personal Vault</h1><p class="drive-subtitle">Your separately locked private storage.</p><div class="settings-card"><p id="sidebar-vault-status">Check your vault status from the desktop app.</p></div></section>
     <section class="manage-section" id="api-keys-section">
       <div class="manage-heading"><div><p class="eyebrow">DEVELOPER ACCESS</p><h2>API keys</h2><p>Create keys for your apps and control what they can access.</p></div></div>
       <form id="api-key-form" class="api-key-form">
@@ -67,7 +88,9 @@
       <div class="manage-heading"><div><p class="eyebrow">ACCOUNT</p><h2>Settings</h2><p>Connect multiple sign-in methods to one NexVault account.</p></div></div>
       <div class="settings-card"><h3>Linked accounts</h3><p class="settings-description">Link Google or GitHub while signed in. Both methods will then open this same NexVault account and its files.</p><div id="linked-account-list" class="linked-account-list"></div><div class="link-account-actions"><button id="link-google" class="secondary-button" type="button">＋ Link Google</button><button id="link-github" class="secondary-button" type="button">＋ Link GitHub</button></div><p id="linked-account-message" class="workspace-message" role="status"></p></div>
     </section>
+      </div>
+    </div>
   </section>
 </main>
-<script src="/config.js?v=8"></script><script type="module" src="/workspace.js?v=8"></script>
+<script src="/config.js?v=8"></script><script type="module" src="/workspace.js?v=9"></script>
 </body></html>
