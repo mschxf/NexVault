@@ -45,6 +45,7 @@
     <div class="workspace-layout">
       <aside class="workspace-sidebar">
         <div class="sidebar-label">WORKSPACE</div>
+        <button class="side-tab" data-target="dashboard-area">▦ <span>Dashboard</span></button>
         <button class="side-tab active" data-target="files-area">▤ <span>Files</span></button>
         <button class="side-tab" data-target="uploads-area">↑ <span>Uploads</span></button>
         <button class="side-tab" data-target="starred-area">☆ <span>Starred</span></button>
@@ -56,6 +57,7 @@
         <button class="side-tab" data-target="settings-section">⚙ <span>Settings</span></button>
       </aside>
       <div class="workspace-main">
+      <section class="workspace-extra" id="dashboard-area"><p class="eyebrow">OVERVIEW</p><h1>Dashboard</h1><div id="sidebar-dashboard-stats" class="dashboard-stats"></div><div class="settings-card"><h2>Recent files</h2><div id="sidebar-dashboard-recent" class="sidebar-list"></div></div></section>
       <div id="files-area">
     <div class="drive-heading"><div><p class="eyebrow">YOUR STORAGE</p><h1>My Drive</h1><p class="drive-subtitle">Your files, available in the browser.</p></div>
       <div class="drive-actions"><button id="new-folder" class="secondary-button" type="button">＋ New folder</button><label class="button upload-button">↑ Upload files<input id="file-picker" type="file" multiple hidden></label></div>
