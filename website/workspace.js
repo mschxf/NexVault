@@ -327,6 +327,45 @@ $("new-folder").addEventListener("click", createFolder);
 $("file-picker").addEventListener("change", e => uploadFiles(e.target.files));
 $("file-search").addEventListener("input", render);
 
+
+function showSidebarPage(id){
+  const main=$(".workspace-main");
+  main.querySelector("#files-area").style.display=id==="files"?"block":"none";
+  main.querySelectorAll(".workspace-extra").forEach(el=>el.style.display=el.id===id?"block":"none");
+  $("api-keys-section").style.display=id==="api-keys-section"?"block":"none";
+  $("settings-section").style.display=id==="settings-section"?"block":"none";
+  document.querySelectorAll(".side-tab").forEach(button=>button.classList.toggle("active",button.dataset.target===id));
+  if(id==="starred-area")loadSidebarStars();
+  if(id==="shares-area")loadSidebarShares();
+  if(id==="activity-area")loadSidebarActivity();
+  if(id==="vault-area")checkSidebarVault();
+  if(id==="uploads-area")$("sidebar-file-picker").focus();
+  if(id==="api-keys-section")loadApiKeys();
+}
+function sidebarRows(id,items,format){
+  const list=$(id);list.replaceChildren();
+  if(!items.length){list.textContent="Nothing here yet.";return;}
+  for(const item of items){const row=document.createElement("div");row.textContent=format(item);list.append(row);}
+}
+async function loadSidebarStars(){
+ try{const d=await api("/api/v1/stars");sidebarRows("sidebar-starred-list",(d.stars||[]).map(s=>{const item=s.item_type==="file"?files.find(f=>f.id===s.item_id):folders.find(f=>f.id===s.item_id);return item?{name:item.name,type:s.item_type}:null;}).filter(Boolean),x=>(x.type==="folder"?"Folder · ":"File · ")+x.name);}
+ catch(e){$("sidebar-starred-list").textContent=e.message;}
+}
+async function loadSidebarShares(){
+ try{const d=await api("/api/v1/shares");sidebarRows("sidebar-shares-list",d.shares||[],x=>x.name+" · "+(x.revoked?"Revoked":(x.download_count||0)+" downloads"));}
+ catch(e){$("sidebar-shares-list").textContent=e.message;}
+}
+async function loadSidebarActivity(){
+ try{const d=await api("/api/v1/activity");sidebarRows("sidebar-activity-list",d.activity||[],x=>x.method+" "+x.endpoint+" · "+x.status_code+" · "+(x.key_name||"API key"));}
+ catch(e){$("sidebar-activity-list").textContent=e.message;}
+}
+async function checkSidebarVault(){
+ try{const d=await api("/api/v1/vault/status");$("sidebar-vault-status").textContent=d.configured?"Your Personal Vault is set up. Unlock it from the NexVault desktop app.":"Your Personal Vault has not been set up yet. Set it up from the NexVault desktop app.";}
+ catch(e){$("sidebar-vault-status").textContent=e.message;}
+}
+document.querySelectorAll(".side-tab").forEach(button=>button.addEventListener("click",()=>showSidebarPage(button.dataset.target)));
+$("sidebar-file-picker").addEventListener("change",async e=>{await uploadFiles(e.target.files);showSidebarPage("uploads-area");});
+
 if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.projectId) {
   $("auth-view").hidden = false;
   $("auth-form").hidden = true; $("auth-toggle").hidden = true;
@@ -340,7 +379,7 @@ if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.proj
       $("account-email").textContent = user?.email || "";
       if (user) {
         renderLinkedAccounts();
-        try { await Promise.all([loadDrive(), loadApiKeys()]); }
+        try { await Promise.all([loadDrive(), loadApiKeys()]); showSidebarPage("files"); }
         catch(e) { message("workspace-message", e.message + " If this is a CORS error, add https://nexvault.cc to the Render CORS_ORIGIN setting.", true); }
       } else { folders = []; files = []; currentFolder = ""; $("api-key-list").replaceChildren(); $("linked-account-list").replaceChildren(); $("new-api-key").hidden = true; }
     });
