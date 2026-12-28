@@ -503,6 +503,8 @@ function lockVault(){
 }
 document.querySelectorAll(".side-tab").forEach(button=>button.addEventListener("click",()=>showSidebarPage(button.dataset.target)));
 $("header-settings").addEventListener("click",()=>showSidebarPage("settings-section"));
+$("apps-create-key").addEventListener("click",()=>showSidebarPage("api-keys-section"));
+document.querySelectorAll("[data-app-action=api]").forEach(button=>button.addEventListener("click",()=>showSidebarPage("api-keys-section")));
 $("sidebar-file-picker").addEventListener("change",async e=>{await uploadFiles(e.target.files);showSidebarPage("uploads-area");});
 $("vault-setup-form").addEventListener("submit",async e=>{
  e.preventDefault();const password=$("vault-setup-password").value;
