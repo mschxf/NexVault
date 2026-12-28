@@ -7,6 +7,7 @@ import { Readable } from 'node:stream';
 import { query, pool } from './database.js';
 import { requireAuth, hasPermission } from './auth.js';
 import { uploadObject, getObject, deleteObject, permanentlyDeleteObject } from './b2.js';
+import { createStorageCheckout, createBillingPortal, getBillingSummary, handleStripeWebhook, reserveStorageUpload } from './stripe.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -26,6 +27,17 @@ app.use(cors({
   allowedHeaders: ['Authorization', 'Content-Type', 'x-vault-token'],
   maxAge: 86400
 }));
+app.post('/api/v1/stripe/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+  try {
+    const signature = req.header('stripe-signature');
+    if (!signature || !Buffer.isBuffer(req.body)) return res.status(400).send('Invalid Stripe webhook request');
+    const event = await handleStripeWebhook(req.body, signature);
+    res.json({ received: true, id: event.id });
+  } catch (error) {
+    console.error('Stripe webhook error:', error);
+    res.status(400).send('Webhook signature or processing error');
+  }
+});
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '4kb' }));
 
@@ -218,6 +230,22 @@ app.get('/api/v1/share/:token', handlePublicShare);
 app.post('/api/v1/share/:token', handlePublicShare);
 
 app.use('/api/v1', requireAuth);
+app.get('/api/v1/billing', async (req, res, next) => {
+  try { if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');res.json(await getBillingSummary(req.user!.uid)); }
+  catch(error){next(error);}
+});
+app.post('/api/v1/billing/checkout', async (req,res) => {
+  try {
+    if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');
+    const gb=Number(req.body?.storage_gb);
+    if(![20,30,40,50,60,70,80,90,100].includes(gb))return jsonError(res,400,'Choose a storage plan from 20 GB to 100 GB');
+    const result=await createStorageCheckout(req.user!.uid,undefined,gb);res.json(result);
+  }catch(error){const message=error instanceof Error?error.message:'Could not start checkout';jsonError(res,message.includes('not configured')?503:400,message);}
+});
+app.post('/api/v1/billing/portal', async (req,res) => {
+  try {if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');res.json(await createBillingPortal(req.user!.uid));}
+  catch(error){const message=error instanceof Error?error.message:'Could not open subscription management';jsonError(res,message.includes('not configured')?503:400,message);}
+});
 
 const TERMS_VERSION = '2026-12-06';
 const PRIVACY_VERSION = '2026-12-06';
@@ -376,9 +404,12 @@ app.post('/api/v1/vault/uploads', async (req, res, next) => {
     const id = randomUUID();
     const objectKey = req.user!.uid + '/vault/' + id;
     const contentType = typeof req.body?.content_type === 'string' ? req.body.content_type.slice(0, 150) : 'application/octet-stream';
-    await query('INSERT INTO files (id, user_id, name, object_key, content_type, size, is_public, created_at, uploaded, is_vault) VALUES ($1,$2,$3,$4,$5,$6,FALSE,$7,FALSE,TRUE)',
-      [id, req.user!.uid, name.trim(), objectKey, contentType, size, Date.now()]);
-    res.status(201).json({ file_id: id, upload_endpoint: '/api/v1/files/' + id + '/content', method: 'PUT' });
+    const reservation=await reserveStorageUpload(req.user!.uid,size,async db=>{
+      await db.query('INSERT INTO files (id, user_id, name, object_key, content_type, size, is_public, created_at, uploaded, is_vault) VALUES ($1,$2,$3,$4,$5,$6,FALSE,$7,FALSE,TRUE)',
+        [id,req.user!.uid,name.trim(),objectKey,contentType,size,Date.now()]);
+    });
+    if(!reservation.ok)return jsonError(res,413,'Storage limit reached. Your plan includes '+reservation.storage_gb+' GB. Upgrade your storage plan to upload more.');
+    res.status(201).json({file_id:id,upload_endpoint:'/api/v1/files/'+id+'/content',method:'PUT'});
   } catch (error) { next(error); }
 });
 
@@ -787,11 +818,12 @@ app.post('/api/v1/uploads', async (req, res, next) => {
       if (req.user!.authType === 'api_key' && !req.user!.scopeAll && !req.user!.folderIds.includes(folderId)) return jsonError(res, 403, 'API key is not scoped to this folder');
     }
 
-    await query(
-      `INSERT INTO files (id, user_id, name, object_key, content_type, size, is_public, created_at, uploaded, folder_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE, $9)`,
-      [id, req.user!.uid, name.trim(), objectKey, contentType, size, isPublic, Date.now(), folderId]
-    );
+    const reservation=await reserveStorageUpload(req.user!.uid,size,async db=>{
+      await db.query(`INSERT INTO files (id,user_id,name,object_key,content_type,size,is_public,created_at,uploaded,folder_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,FALSE,$9)`,
+        [id,req.user!.uid,name.trim(),objectKey,contentType,size,isPublic,Date.now(),folderId]);
+    });
+    if(!reservation.ok)return jsonError(res,413,'Storage limit reached. Your plan includes '+reservation.storage_gb+' GB. Upgrade your storage plan to upload more.');
     res.status(201).json({
       file_id: id,
       upload_endpoint: `/api/v1/files/${id}/content`,
