@@ -98,6 +98,16 @@ ipcMain.handle("nexvault:open-local-file", async (_event, filePath) => {
   if (result) throw new Error(result);
   return true;
 });
+ipcMain.handle("nexvault:open-file-data", async (_event, args) => {
+  if (!args || typeof args.name !== "string" || typeof args.base64 !== "string" || args.base64.length > 70_000_000) throw new Error("File is too large to open with the desktop viewer.");
+  const name = path.basename(args.name).replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 120) || "NexVault-file";
+  const ext = path.extname(name).slice(0, 12);
+  const target = path.join(app.getPath("temp"), "NexVault-preview-" + Date.now() + ext);
+  await fsp.writeFile(target, Buffer.from(args.base64, "base64"));
+  const result = await shell.openPath(target);
+  if (result) throw new Error(result);
+  return true;
+});
 ipcMain.handle("nexvault:notify", (_event, args) => {
   if (!args || typeof args.title !== "string" || typeof args.body !== "string") return false;
   notify(args.title.slice(0, 80), args.body.slice(0, 240)); return true;
