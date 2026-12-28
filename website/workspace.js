@@ -335,6 +335,7 @@ function showSidebarPage(id){
   $("api-keys-section").style.display=id==="api-keys-section"?"block":"none";
   $("settings-section").style.display=id==="settings-section"?"block":"none";
   document.querySelectorAll(".side-tab").forEach(button=>button.classList.toggle("active",button.dataset.target===id));
+  if(id==="dashboard-area")loadSidebarDashboard();
   if(id==="starred-area")loadSidebarStars();
   if(id==="shares-area")loadSidebarShares();
   if(id==="activity-area")loadSidebarActivity();
@@ -347,6 +348,15 @@ function sidebarRows(id,items,format){
   if(!items.length){list.textContent="Nothing here yet.";return;}
   for(const item of items){const row=document.createElement("div");row.textContent=format(item);list.append(row);}
 }
+async 
+async function loadSidebarDashboard(){
+ try{const d=await api("/api/v1/dashboard"),s=d.summary||{},root=$("sidebar-dashboard-stats");root.replaceChildren();
+ const stats=[["Files",s.file_count||0],["Storage",formatSize(s.total_bytes||0)],["Public",s.public_count||0],["Private",s.private_count||0]];
+ for(const pair of stats){const card=document.createElement("div");card.className="stat-card";const label=document.createElement("span");label.textContent=pair[0];const value=document.createElement("strong");value.textContent=pair[1];card.append(label,value);root.append(card);}
+ sidebarRows("sidebar-dashboard-recent",d.recent||[],x=>x.name+" · "+formatSize(x.size));
+ }catch(e){$("sidebar-dashboard-recent").textContent=e.message;}
+}
+
 async function loadSidebarStars(){
  try{const d=await api("/api/v1/stars");sidebarRows("sidebar-starred-list",(d.stars||[]).map(s=>{const item=s.item_type==="file"?files.find(f=>f.id===s.item_id):folders.find(f=>f.id===s.item_id);return item?{name:item.name,type:s.item_type}:null;}).filter(Boolean),x=>(x.type==="folder"?"Folder · ":"File · ")+x.name);}
  catch(e){$("sidebar-starred-list").textContent=e.message;}
