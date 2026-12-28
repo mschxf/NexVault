@@ -285,7 +285,7 @@ $("google-sign-in").addEventListener("click", async () => {
 $("github-sign-in").addEventListener("click", async () => {
   const button = $("github-sign-in");
   button.disabled = true;
-  if (!$("terms-checkbox").checked) { message("auth-message", "Please agree to the Terms of Service and Privacy Policy before continuing.", true); button.disabled = false; return; }
+  
   message("auth-message", "Redirecting to GitHub…");
   try {
     const provider = new GithubAuthProvider();
@@ -554,7 +554,7 @@ $("legal-agree-button").addEventListener("click", async () => {
   button.disabled=true;
   message("legal-modal-message","Saving your agreement…");
   try {
-    await api("/api/v1/legal/consent",{method:"POST",json:{terms_version:"2026-12-28",privacy_version:"2026-12-28"}});
+    await api("/api/v1/legal/consent",{method:"POST",json:{terms_version:"2026-12-28",privacy_version:"2026-12-28-analytics"}});
     await loadWorkspaceAfterConsent();
   } catch(e) {
     message("legal-modal-message",e.message+" Please try again.",true);
