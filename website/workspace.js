@@ -57,7 +57,95 @@ function formatDate(value) {
 function currentFolderName() {
   return folders.find(f => f.id === currentFolder)?.name || "My Drive";
 }
-function render() {
+
+let previewFiles = [], previewIndex = 0, previewObjectUrl = "", previewZoom = 1;
+function ensurePreview() {
+  if ($("file-preview")) return;
+  const overlay=document.createElement("div");
+  overlay.id="file-preview";overlay.className="file-preview-overlay";overlay.hidden=true;
+  overlay.innerHTML='<div class="file-preview-panel" role="dialog" aria-modal="true" aria-label="File preview"><header class="file-preview-header"><div class="file-preview-heading"><strong id="preview-name"></strong><span id="preview-meta"></span></div><div class="file-preview-tools"><button id="preview-zoom-out" type="button" aria-label="Zoom out">−</button><button id="preview-zoom-in" type="button" aria-label="Zoom in">＋</button><button id="preview-download" type="button">Download</button><button id="preview-close" type="button" aria-label="Close preview">×</button></div></header><div class="file-preview-stage"><button id="preview-previous" class="preview-nav preview-previous" type="button" aria-label="Previous file">‹</button><div id="preview-content" class="file-preview-content"></div><button id="preview-next" class="preview-nav preview-next" type="button" aria-label="Next file">›</button></div><footer class="file-preview-footer"><span id="preview-counter"></span><span>ESC to close</span></footer></div>';
+  document.body.append(overlay);
+  $("preview-close").addEventListener("click",closeFilePreview);
+  overlay.addEventListener("click",e=>{if(e.target===overlay)closeFilePreview();});
+  $("preview-download").addEventListener("click",()=>{const file=previewFiles[previewIndex];if(file)downloadFile(file);});
+  $("preview-previous").addEventListener("click",()=>changePreview(-1));
+  $("preview-next").addEventListener("click",()=>changePreview(1));
+  $("preview-zoom-in").addEventListener("click",()=>setPreviewZoom(Math.min(4,previewZoom+.25)));
+  $("preview-zoom-out").addEventListener("click",()=>setPreviewZoom(Math.max(.5,previewZoom-.25)));
+  document.addEventListener("keydown",e=>{
+    if($("file-preview").hidden)return;
+    if(e.key==="Escape")closeFilePreview();
+    else if(e.key==="ArrowLeft")changePreview(-1);
+    else if(e.key==="ArrowRight")changePreview(1);
+  });
+}
+function isPreviewable(file) {
+  const mime=(file.content_type||file.mime_type||"").toLowerCase();
+  const ext=(file.name.split(".").pop()||"").toLowerCase();
+  return mime.startsWith("image/")||mime.startsWith("audio/")||
+    ["png","jpg","jpeg","gif","webp","bmp","svg","avif","mp3","wav","ogg","m4a","aac","flac","opus"].includes(ext);
+}
+function previewKind(file) {
+  const mime=(file.content_type||file.mime_type||"").toLowerCase();
+  const ext=(file.name.split(".").pop()||"").toLowerCase();
+  if(mime.startsWith("image/")||["png","jpg","jpeg","gif","webp","bmp","svg","avif"].includes(ext))return "image";
+  if(mime.startsWith("audio/")||["mp3","wav","ogg","m4a","aac","flac","opus"].includes(ext))return "audio";
+  return "other";
+}
+async function openFilePreview(file,list) {
+  ensurePreview();
+  previewFiles=list.filter(isPreviewable);previewIndex=previewFiles.findIndex(item=>item.id===file.id);
+  if(previewIndex<0)return;
+  $("file-preview").hidden=false;document.body.classList.add("preview-open");
+  await renderFilePreview();
+}
+function setPreviewZoom(value) {
+  previewZoom=value;
+  const image=$("preview-content").querySelector("img");
+  if(image)image.style.transform="scale("+previewZoom+")";
+}
+function changePreview(direction) {
+  if(!previewFiles.length)return;
+  previewIndex=(previewIndex+direction+previewFiles.length)%previewFiles.length;
+  renderFilePreview();
+}
+async function renderFilePreview() {
+  const file=previewFiles[previewIndex],content=$("preview-content");
+  if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);
+  previewObjectUrl="";previewZoom=1;content.replaceChildren();
+  $("preview-name").textContent=file.name;
+  $("preview-meta").textContent=formatSize(file.size)+" · "+formatDate(file.created_at);
+  $("preview-counter").textContent=(previewIndex+1)+" of "+previewFiles.length;
+  $("preview-previous").disabled=previewFiles.length<2;$("preview-next").disabled=previewFiles.length<2;
+  const kind=previewKind(file);
+  if(kind==="other"){content.textContent="Preview isn't available for this file type.";return;}
+  content.textContent="Loading preview…";
+  try {
+    const response=await api("/api/v1/files/"+encodeURIComponent(file.id)+"/download");
+    const blob=await response.blob();
+    previewObjectUrl=URL.createObjectURL(blob);
+    content.replaceChildren();
+    if(kind==="image"){
+      const img=document.createElement("img");img.src=previewObjectUrl;img.alt=file.name;img.draggable=false;
+      img.addEventListener("dblclick",()=>setPreviewZoom(previewZoom===1?2:1));
+      content.append(img);
+    } else {
+      const player=document.createElement("div");player.className="audio-preview-card";
+      const mark=document.createElement("div");mark.className="audio-preview-icon";mark.textContent="♫";
+      const title=document.createElement("strong");title.textContent=file.name;
+      const audio=document.createElement("audio");audio.controls=true;audio.preload="metadata";audio.src=previewObjectUrl;
+      player.append(mark,title,audio);content.append(player);
+    }
+  } catch(error) {content.textContent="Couldn't load this preview: "+error.message;}
+}
+function closeFilePreview() {
+  if($("file-preview").hidden)return;
+  $("file-preview").hidden=true;document.body.classList.remove("preview-open");
+  if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);
+  previewObjectUrl="";
+  $("preview-content").replaceChildren();
+}
+\nfunction render() {
   const query = $("file-search").value.trim().toLowerCase();
   const children = folders.filter(f => (f.parent_id || "") === currentFolder && f.name.toLowerCase().includes(query));
   const visibleFiles = files.filter(f => (f.folder_id || "") === currentFolder && f.name.toLowerCase().includes(query));
@@ -75,7 +163,7 @@ function render() {
   for (const file of visibleFiles) {
     if (!file.uploaded) continue;
     const tr = document.createElement("tr");
-    const name = document.createElement("td"); name.className = "file-name"; name.textContent = file.name;
+    const name = document.createElement("td"); name.className = "file-name";\n    const open = document.createElement("button"); open.type="button"; open.className="file-preview-trigger"; open.textContent=file.name;\n    if(isPreviewable(file)) open.addEventListener("click",()=>openFilePreview(file,visibleFiles.filter(f=>f.uploaded))); else open.disabled=true;\n    name.append(open);
     const size = document.createElement("td"); size.textContent = formatSize(file.size);
     const date = document.createElement("td"); date.textContent = formatDate(file.created_at);
     const actions = document.createElement("td"); actions.className = "file-actions";
@@ -346,7 +434,7 @@ $("link-github").addEventListener("click", () => linkAccount("github"));
 $("sign-out").addEventListener("click", () => signOut(auth));
 $("new-folder").addEventListener("click", createFolder);
 $("file-picker").addEventListener("change", e => uploadFiles(e.target.files));
-$("file-search").addEventListener("input", render);
+$("file-search").addEventListener("input", render);\nwindow.addEventListener("beforeunload",()=>{if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);});
 
 
 async function loadBilling(){
