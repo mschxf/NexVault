@@ -271,6 +271,7 @@ async function deleteFile(file) {
 $("google-sign-in").addEventListener("click", async () => {
   const button = $("google-sign-in");
   button.disabled = true;
+  if (!$("terms-checkbox").checked) { message("auth-message", "Please agree to the Terms of Service and Privacy Policy before continuing.", true); button.disabled = false; return; }
   message("auth-message", "Redirecting to Google…");
   try {
     const provider = new GoogleAuthProvider();
@@ -285,6 +286,7 @@ $("google-sign-in").addEventListener("click", async () => {
 $("github-sign-in").addEventListener("click", async () => {
   const button = $("github-sign-in");
   button.disabled = true;
+  if (!$("terms-checkbox").checked) { message("auth-message", "Please agree to the Terms of Service and Privacy Policy before continuing.", true); button.disabled = false; return; }
   message("auth-message", "Redirecting to GitHub…");
   try {
     const provider = new GithubAuthProvider();
@@ -302,6 +304,7 @@ $("auth-form").addEventListener("submit", async event => {
   message("auth-message", creatingAccount ? "Creating account…" : "Signing in…");
   try {
     const email = $("auth-email").value.trim(), password = $("auth-password").value;
+    if (creatingAccount && !$("terms-checkbox").checked) throw new Error("Please agree to the Terms of Service and Privacy Policy before creating your account.");
     if (creatingAccount) await createUserWithEmailAndPassword(auth, email, password);
     else await signInWithEmailAndPassword(auth, email, password);
   } catch(e) { message("auth-message", friendlyError(e), true); }
