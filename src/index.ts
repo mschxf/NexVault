@@ -238,7 +238,7 @@ app.post('/api/v1/billing/checkout', async (req,res) => {
   try {
     if(req.user!.authType!=='firebase')return jsonError(res,403,'Firebase login required');
     const gb=Number(req.body?.storage_gb);
-    if(![20,30,40,50,60,70,80,90,100].includes(gb))return jsonError(res,400,'Choose a storage plan from 20 GB to 100 GB');
+    if(!Number.isInteger(gb)||gb<100||gb>1000||gb%100!==0)return jsonError(res,400,'Choose a storage plan from 100 GB to 1 TB in 100 GB increments');
     const result=await createStorageCheckout(req.user!.uid,undefined,gb);res.json(result);
   }catch(error){const message=error instanceof Error?error.message:'Could not start checkout';jsonError(res,message.includes('not configured')?503:400,message);}
 });
