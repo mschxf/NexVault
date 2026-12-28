@@ -28,8 +28,6 @@
     setMessage("Finding the Windows installer…");
 
     try {
-      // If no file ID is configured, find the installer by its exact filename.
-      // The public API key should be scoped to this installer only.
       if (!fileId) {
         const listResponse = await fetch(`${apiBase}/api/v1/files`, {
           method: "GET",
@@ -48,9 +46,6 @@
           typeof file.name === "string" &&
           file.name.toLowerCase() === installerName.toLowerCase()
         );
-        // If the uploaded installer has a different name, accept it only when
-        // the key can see exactly one .exe file. This works safely with a
-        // read-only key scoped to the single installer.
         const exeFiles = files.filter(file =>
           typeof file.name === "string" && file.name.toLowerCase().endsWith(".exe")
         );
