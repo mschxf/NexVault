@@ -92,14 +92,17 @@ function ensurePreview() {
 function isPreviewable(file) {
   const mime=(file.content_type||file.mime_type||"").toLowerCase();
   const ext=(file.name.split(".").pop()||"").toLowerCase();
-  return mime.startsWith("image/")||mime.startsWith("audio/")||
-    ["png","jpg","jpeg","gif","webp","bmp","svg","avif","mp3","wav","ogg","m4a","aac","flac","opus"].includes(ext);
+  return mime.startsWith("image/")||mime.startsWith("audio/")||mime.startsWith("video/")||mime==="application/pdf"||mime.startsWith("text/")||
+    ["png","jpg","jpeg","gif","webp","bmp","svg","avif","mp3","wav","ogg","m4a","aac","flac","opus","mp4","webm","mov","m4v","pdf","txt","md","json","csv","log","xml","yaml","yml"].includes(ext);
 }
 function previewKind(file) {
   const mime=(file.content_type||file.mime_type||"").toLowerCase();
   const ext=(file.name.split(".").pop()||"").toLowerCase();
   if(mime.startsWith("image/")||["png","jpg","jpeg","gif","webp","bmp","svg","avif"].includes(ext))return "image";
   if(mime.startsWith("audio/")||["mp3","wav","ogg","m4a","aac","flac","opus"].includes(ext))return "audio";
+  if(mime.startsWith("video/")||["mp4","webm","mov","m4v"].includes(ext))return "video";
+  if(mime==="application/pdf"||ext==="pdf")return "pdf";
+  if(mime.startsWith("text/")||["txt","md","json","csv","log","xml","yaml","yml"].includes(ext))return "text";
   return "other";
 }
 async function openFilePreview(file,list) {
@@ -139,12 +142,18 @@ async function renderFilePreview() {
       const img=document.createElement("img");img.src=previewObjectUrl;img.alt=file.name;img.draggable=false;
       img.addEventListener("dblclick",()=>setPreviewZoom(previewZoom===1?2:1));
       content.append(img);
-    } else {
+    } else if(kind==="audio"){
       const player=document.createElement("div");player.className="audio-preview-card";
       const mark=document.createElement("div");mark.className="audio-preview-icon";mark.textContent="♫";
       const title=document.createElement("strong");title.textContent=file.name;
       const audio=document.createElement("audio");audio.controls=true;audio.preload="metadata";audio.src=previewObjectUrl;
       player.append(mark,title,audio);content.append(player);
+    } else if(kind==="video"){
+      const video=document.createElement("video");video.controls=true;video.preload="metadata";video.src=previewObjectUrl;video.className="native-media-preview";content.append(video);
+    } else if(kind==="pdf"){
+      const frame=document.createElement("iframe");frame.src=previewObjectUrl;frame.title=file.name;frame.className="native-pdf-preview";content.append(frame);
+    } else if(kind==="text"){
+      const pre=document.createElement("pre");pre.className="native-text-preview";pre.textContent=await blob.text();content.append(pre);
     }
   } catch(error) {content.textContent="Couldn't load this preview: "+error.message;}
 }
