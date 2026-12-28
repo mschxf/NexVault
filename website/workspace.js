@@ -5,7 +5,7 @@ const config = window.NEXVAULT_CONFIG || {};
 const firebaseConfig = config.firebase || {};
 const apiBase = (config.apiBase || "https://api.nexvault.cc").replace(/\/$/, "");
 const $ = id => document.getElementById(id);
-let auth, currentUser, folders = [], files = [], currentFolder = "", creatingAccount = false, vaultToken = "", embeddedCheckout = null;
+let auth, currentUser, folders = [], files = [], currentFolder = "", creatingAccount = false, vaultToken = "", embeddedCheckout = null, desktopSyncFolder = "";
 
 function message(id, text, error = false) {
   const el = $(id); el.textContent = text; el.classList.toggle("error", error);
@@ -63,11 +63,20 @@ function ensurePreview() {
   if ($("file-preview")) return;
   const overlay=document.createElement("div");
   overlay.id="file-preview";overlay.className="file-preview-overlay";overlay.hidden=true;
-  overlay.innerHTML='<div class="file-preview-panel" role="dialog" aria-modal="true" aria-label="File preview"><header class="file-preview-header"><div class="file-preview-heading"><strong id="preview-name"></strong><span id="preview-meta"></span></div><div class="file-preview-tools"><button id="preview-zoom-out" type="button" aria-label="Zoom out">−</button><button id="preview-zoom-in" type="button" aria-label="Zoom in">＋</button><button id="preview-download" type="button">Download</button><button id="preview-close" type="button" aria-label="Close preview">×</button></div></header><div class="file-preview-stage"><button id="preview-previous" class="preview-nav preview-previous" type="button" aria-label="Previous file">‹</button><div id="preview-content" class="file-preview-content"></div><button id="preview-next" class="preview-nav preview-next" type="button" aria-label="Next file">›</button></div><footer class="file-preview-footer"><span id="preview-counter"></span><span>ESC to close</span></footer></div>';
+  overlay.innerHTML='<div class="file-preview-panel" role="dialog" aria-modal="true" aria-label="File preview"><header class="file-preview-header"><div class="file-preview-heading"><strong id="preview-name"></strong><span id="preview-meta"></span></div><div class="file-preview-tools"><button id="preview-open-windows" type="button">Open in Windows</button><button id="preview-zoom-out" type="button" aria-label="Zoom out">−</button><button id="preview-zoom-in" type="button" aria-label="Zoom in">＋</button><button id="preview-download" type="button">Download</button><button id="preview-close" type="button" aria-label="Close preview">×</button></div></header><div class="file-preview-stage"><button id="preview-previous" class="preview-nav preview-previous" type="button" aria-label="Previous file">‹</button><div id="preview-content" class="file-preview-content"></div><button id="preview-next" class="preview-nav preview-next" type="button" aria-label="Next file">›</button></div><footer class="file-preview-footer"><span id="preview-counter"></span><span>ESC to close</span></footer></div>';
   document.body.append(overlay);
   $("preview-close").addEventListener("click",closeFilePreview);
   overlay.addEventListener("click",e=>{if(e.target===overlay)closeFilePreview();});
   $("preview-download").addEventListener("click",()=>{const file=previewFiles[previewIndex];if(file)downloadFile(file);});
+  $("preview-open-windows").addEventListener("click",async()=>{
+    const file=previewFiles[previewIndex];if(!file||!window.nexvaultDesktop?.openFileData)return;
+    try {
+      const response=await api("/api/v1/files/"+encodeURIComponent(file.id)+"/download");
+      const bytes=new Uint8Array(await response.arrayBuffer());let binary="";
+      for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+      await window.nexvaultDesktop.openFileData(file.name,btoa(binary));
+    } catch(error) { message("workspace-message","Couldn't open file in Windows: "+error.message,true); }
+  });
   $("preview-previous").addEventListener("click",()=>changePreview(-1));
   $("preview-next").addEventListener("click",()=>changePreview(1));
   $("preview-zoom-in").addEventListener("click",()=>setPreviewZoom(Math.min(4,previewZoom+.25)));
@@ -330,7 +339,7 @@ async function uploadFiles(fileList) {
       await api(created.upload_endpoint, {method:"PUT", headers:{"Content-Type":file.type || "application/octet-stream"}, body:file});
     } catch (e) { message("workspace-message", "Could not upload " + file.name + ": " + e.message, true); }
   }
-  $("upload-progress-bar").value = 100; $("file-picker").value = "";
+  $("upload-progress-bar").value = 100; $("file-picker").value = ""; if(window.nexvaultDesktop)window.nexvaultDesktop.notify("NexVault upload complete",selected.length+" file(s) uploaded.");
   await loadDrive(); $("upload-progress").hidden = true;
 }
 async function createFolder() {
@@ -743,6 +752,34 @@ $("legal-agree-button").addEventListener("click", async () => {
     button.disabled=false;
   }
 });
+
+if (window.nexvaultDesktop?.isDesktop) {
+  $("desktop-sync-card").hidden = false;
+  $("desktop-sync-choose").addEventListener("click", async () => {
+    try {
+      const folder = await window.nexvaultDesktop.chooseSyncFolder();
+      if (!folder) return;
+      const token = await currentUser.getIdToken();
+      await window.nexvaultDesktop.startSync(folder, token);
+      desktopSyncFolder = folder;
+      $("desktop-sync-folder").textContent = "Watching: " + folder;
+      $("desktop-sync-stop").hidden = false;
+      message("desktop-sync-message", "Sync is running. New and changed files will upload.");
+    } catch (error) { message("desktop-sync-message", error.message, true); }
+  });
+  $("desktop-sync-stop").addEventListener("click", async () => {
+    await window.nexvaultDesktop.stopSync();
+    desktopSyncFolder = "";
+    $("desktop-sync-folder").textContent = "No folder selected.";
+    $("desktop-sync-stop").hidden = true;
+    message("desktop-sync-message", "Folder sync stopped.");
+  });
+  window.nexvaultDesktop.onSyncStatus(status => {
+    if (status.state === "uploaded") message("desktop-sync-message", "Uploaded: " + status.name);
+    else if (status.state === "error") message("desktop-sync-message", "Sync error for " + status.name + ": " + status.error, true);
+  });
+}
+
 $("legal-signout-button").addEventListener("click",()=>signOut(auth));
 onAuthStateChanged(auth, async user => {
   currentUser = user;
@@ -767,6 +804,8 @@ onAuthStateChanged(auth, async user => {
       await signOut(auth);
     }
   } else {
+    if(window.nexvaultDesktop?.isDesktop) await window.nexvaultDesktop.stopSync();
+    desktopSyncFolder="";
     vaultToken="";folders=[];files=[];currentFolder="";
     $("api-key-list").replaceChildren();$("linked-account-list").replaceChildren();$("new-api-key").hidden=true;
   }
