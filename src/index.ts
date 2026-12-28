@@ -251,7 +251,7 @@ app.post('/api/v1/legal/consent', async (req,res,next) => {
     if(req.user!.authType!=='firebase')return jsonError(res,403,'A NexVault account login is required');
     const termsVersion=String(req.body?.terms_version||'');
     const privacyVersion=String(req.body?.privacy_version||'');
-    if(termsVersion!=='2026-12-28'||privacyVersion!=='2026-12-28')return jsonError(res,400,'Please accept the current legal documents');
+    if(termsVersion!=='2026-12-28'||privacyVersion!=='2026-12-28-analytics')return jsonError(res,400,'Please accept the current legal documents');
     await query(`CREATE TABLE IF NOT EXISTS user_legal_consents (
       user_id TEXT PRIMARY KEY,
       terms_version TEXT NOT NULL,
