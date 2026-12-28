@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05080f">
+  <meta name="description" content="Build with NexVault. Connect your apps and workflows to your files using the NexVault REST API.">
+  <title>Developers — NexVault</title>
+  <link rel="icon" href="./assets/nexvault-mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:dark;--bg:#05080f;--panel:#0c1422;--raised:#111d30;--text:#fff;--muted:#a6b5cc;--subtle:#71819a;--line:rgba(160,190,235,.16);--blue:#398bff;--mono:'DM Mono',monospace;font-family:Manrope,sans-serif}
+    *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px}body{margin:0;background:var(--bg);color:var(--text)}a{color:inherit;text-decoration:none}
+    .topbar{height:72px;padding:0 max(22px,calc((100vw - 1120px)/2));display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+    .brand{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:800}.brand img{width:27px;height:27px}nav{display:flex;align-items:center;gap:25px;color:var(--muted);font-size:11px}nav a:hover,.footer a:hover{color:#fff}.nav-cta,.button{background:var(--blue);color:white;padding:11px 15px;border-radius:4px;font-weight:800}
+    main{max-width:1120px;margin:auto;padding:0 24px}.hero{padding:86px 8px 64px;display:grid;grid-template-columns:1.1fr .9fr;gap:54px;align-items:center}.eyebrow,.kicker{font:9px var(--mono);letter-spacing:1.1px;color:#8ebcff}.hero h1{font-size:clamp(46px,6vw,72px);line-height:1.03;letter-spacing:-4px;margin:17px 0}.hero h1 span{color:#83b8ff}.hero-copy>p:not(.eyebrow){max-width:560px;color:var(--muted);font-size:14px;line-height:1.9}.actions{display:flex;gap:13px;align-items:center;margin-top:28px;flex-wrap:wrap}.button{display:inline-flex;align-items:center;gap:12px;font-size:11px}.secondary{border:1px solid #34445b;border-radius:4px;padding:10px 14px;font-size:11px;color:#dce8fa}.hero-note{font:9px var(--mono);color:var(--subtle);margin-top:20px}
+    .code-card{border:1px solid #263a57;background:#080f1a;border-radius:6px;overflow:hidden;box-shadow:0 24px 65px #0007}.code-head{padding:14px 17px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;color:var(--muted);font:9px var(--mono)}pre{margin:0;padding:22px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#c8ddfa;font:11px/1.9 var(--mono)}.code-foot{padding:12px 17px;border-top:1px solid var(--line);color:var(--subtle);font:8px var(--mono)}
+    .strip{display:flex;justify-content:space-between;gap:20px;align-items:center;padding:18px 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);color:var(--muted);font-size:11px}.strip span{font:9px var(--mono);color:#8ebcff}
+    .section{padding:72px 8px}.section-head{display:flex;justify-content:space-between;align-items:end;gap:25px;margin-bottom:25px}.section h2{font-size:30px;letter-spacing:-1.2px;margin:9px 0}.section-head>p{max-width:420px;color:var(--muted);font-size:11px;line-height:1.8}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.tile{padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:4px;min-height:165px}.tile small{font:9px var(--mono);color:#8ebcff}.tile h3{font-size:14px;margin:16px 0 8px}.tile p{font-size:10px;line-height:1.8;color:var(--muted);margin:0}
+    .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;counter-reset:step}.step{padding:20px;background:var(--panel);border:1px solid var(--line)}.step b{display:block;font-size:12px;margin:12px 0 7px}.step p{color:var(--muted);font-size:10px;line-height:1.8;margin:0}.num{font:10px var(--mono);color:#8ebcff}
+    .endpoint-list{display:grid;gap:7px}.endpoint{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:3px}.method{width:48px;text-align:center;padding:5px 3px;border-radius:2px;background:#17304f;color:#a7ceff;font:9px var(--mono)}.method.post{background:#3b301b;color:#f0cc86}.method.patch{background:#1e342b;color:#9bd4b0}.endpoint code{font:10px var(--mono);color:#e3edfb}.endpoint small{margin-left:auto;color:#91a3bd;font-size:9px}
+    .callout{padding:20px 22px;border:1px solid #29466b;background:#0c192b;border-radius:4px;margin-top:20px}.callout b{font-size:12px}.callout p{font-size:10px;color:var(--muted);line-height:1.8;margin:8px 0 0}
+    .footer{max-width:1120px;margin:auto;padding:25px 24px 32px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:16px;color:#8495ad;font:8px var(--mono)}.footer .brand{color:#fff;font:800 12px Manrope}.footer-links{display:flex;gap:18px}
+    @media(max-width:760px){.topbar{padding:0 18px}nav{gap:12px;font-size:10px}nav a:nth-child(2){display:none}.hero{grid-template-columns:1fr;padding:55px 4px 45px;gap:30px}.hero h1{font-size:52px;letter-spacing:-3px}.section{padding:54px 4px}.section-head{display:block}.section-head>p{margin-top:12px}.grid,.steps{grid-template-columns:1fr}.endpoint{flex-wrap:wrap}.endpoint small{width:100%;margin-left:60px}.strip{align-items:flex-start;flex-direction:column}.footer{padding:22px 18px;flex-wrap:wrap}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  </style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./index.html"><img src="./assets/nexvault-mark.svg" alt=""><span>NexVault</span></a>
+  <nav>
+    <a href="./app.html">Web app</a>
+    <a href="./index.html#features">Features</a>
+    <a href="https://api.nexvault.cc" target="_blank" rel="noopener">API</a>
+    <a class="nav-cta" href="https://api.nexvault.cc">API reference ↗</a>
+  </nav>
+</header>
+<main>
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">NEXVAULT / DEVELOPERS</p>
+      <h1>Build with<br><span>your files.</span></h1>
+      <p>Connect your applications, scripts, and workflows to NexVault. Use the REST API to manage files and folders, create share links, and work with your storage programmatically.</p>
+      <div class="actions">
+        <a class="button" href="https://api.nexvault.cc">Explore API reference <span>↗</span></a>
+        <a class="secondary" href="#quick-start">Quick start ↓</a>
+      </div>
+      <p class="hero-note">REST API · BEARER AUTHENTICATION · JSON RESPONSES</p>
+    </div>
+    <div class="code-card">
+      <div class="code-head"><span>REQUEST / EXAMPLE</span><span>GET</span></div>
+      <pre>curl https://api.nexvault.cc/api/v1/files \
+  -H "Authorization: Bearer nv_YOUR_API_KEY"</pre>
+      <div class="code-foot">BASE URL　https://api.nexvault.cc</div>
+    </div>
+  </section>
+  <div class="strip"><span>ONE API FOR YOUR NEXVAULT WORKSPACE</span><span>FILES　/　FOLDERS　/　SHARING　/　AUTOMATION</span></div>
+  <section class="section">
+    <div class="section-head"><div><p class="kicker">01 / CAPABILITIES</p><h2>Tools for your workflow.</h2></div><p>Use a scoped API key to give your application only the access it needs. Keep keys private and revoke them from your NexVault account.</p></div>
+    <div class="grid">
+      <article class="tile"><small>01 — FILES</small><h3>Manage files</h3><p>List files, create upload sessions, upload content, download files, and delete items.</p></article>
+      <article class="tile"><small>02 — ORGANIZATION</small><h3>Work with folders</h3><p>List folders, create new folders, and move files between folders.</p></article>
+      <article class="tile"><small>03 — SHARING</small><h3>Create share links</h3><p>Create, list, and revoke share links for files in your workspace.</p></article>
+    </div>
+  </section>
+  <section class="section" id="quick-start">
+    <div class="section-head"><div><p class="kicker">02 / QUICK START</p><h2>Make your first request.</h2></div><p>Requests use HTTPS. Send your API key as a Bearer token in the Authorization header.</p></div>
+    <div class="steps">
+      <article class="step"><span class="num">STEP 01</span><b>Create an API key</b><p>Sign in to NexVault, open API Keys, and create a key with the permissions and file/folder scope your integration requires.</p></article>
+      <article class="step"><span class="num">STEP 02</span><b>Store it securely</b><p>Keep the key in a server-side environment variable or secret manager. Do not put private API keys in browser code or public repositories.</p></article>
+      <article class="step"><span class="num">STEP 03</span><b>Call the API</b><p>Send requests to the API base URL with the Bearer header. Check the response status and JSON body.</p></article>
+    </div>
+    <div class="callout"><b>Authentication format</b><p><code>Authorization: Bearer nv_YOUR_API_KEY</code><br>API keys can be limited by permissions and by selected files or folders. A request outside the key's permissions or scope can be rejected.</p></div>
+    <div class="code-card" style="margin-top:14px"><div class="code-head"><span>LIST YOUR FILES</span><span>cURL</span></div><pre>curl "https://api.nexvault.cc/api/v1/files" \
+  -H "Authorization: Bearer nv_YOUR_API_KEY"</pre><div class="code-foot">Replace nv_YOUR_API_KEY with your own key. Never share it.</div></div>
+  </section>
+  <section class="section" id="endpoints">
+    <div class="section-head"><div><p class="kicker">03 / ENDPOINTS</p><h2>Core API routes.</h2></div><p>All authenticated routes use the <code>/api/v1</code> prefix. Open the API reference for the full route list and request tester.</p></div>
+    <div class="endpoint-list">
+      <div class="endpoint"><span class="method">GET</span><code>/api/v1/account</code><small>Current account</small></div>
+      <div class="endpoint"><span class="method">GET</span><code>/api/v1/files</code><small>List accessible files</small></div>
+      <div class="endpoint"><span class="method post">POST</span><code>/api/v1/uploads</code><small>Create an upload session</small></div>
+      <div class="endpoint"><span class="method patch">PATCH</span><code>/api/v1/files/:id/content</code><small>Upload file content</small></div>
+      <div class="endpoint"><span class="method">GET</span><code>/api/v1/files/:id/download</code><small>Download a file</small></div>
+      <div class="endpoint"><span class="method">GET</span><code>/api/v1/folders</code><small>List folders</small></div>
+      <div class="endpoint"><span class="method post">POST</span><code>/api/v1/folders</code><small>Create a folder</small></div>
+      <div class="endpoint"><span class="method patch">PATCH</span><code>/api/v1/files/:id/folder</code><small>Move a file</small></div>
+      <div class="endpoint"><span class="method post">POST</span><code>/api/v1/files/:id/shares</code><small>Create a share link</small></div>
+      <div class="endpoint"><span class="method">GET</span><code>/api/v1/shares</code><small>List share links</small></div>
+      <div class="endpoint"><span class="method post">DELETE</span><code>/api/v1/shares/:id</code><small>Revoke a share link</small></div>
+    </div>
+    <div class="actions"><a class="button" href="https://api.nexvault.cc">Open full API documentation ↗</a><a class="secondary" href="./app.html">Open NexVault workspace</a></div>
+  </section>
+</main>
+<footer class="footer">
+  <a class="brand" href="./index.html"><img src="./assets/nexvault-mark.svg" alt=""><span>NexVault</span></a>
+  <span>© <span id="year"></span> NEXVAULT</span>
+  <div class="footer-links"><a href="./terms.html">Terms</a><a href="./privacy.html">Privacy</a><a href="./index.html">Home</a></div>
+</footer>
+<script>document.getElementById('year').textContent=new Date().getFullYear();</script>
+</body>
+</html>
