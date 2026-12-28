@@ -329,7 +329,7 @@ $("file-search").addEventListener("input", render);
 
 
 function showSidebarPage(id){
-  const main=$(".workspace-main");
+  const main=document.querySelector(".workspace-main");
   main.querySelector("#files-area").style.display=id==="files"?"block":"none";
   main.querySelectorAll(".workspace-extra").forEach(el=>el.style.display=el.id===id?"block":"none");
   $("api-keys-section").style.display=id==="api-keys-section"?"block":"none";
