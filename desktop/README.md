@@ -1,68 +1,42 @@
-# NexVault Desktop (Windows)
+# NexVault Desktop (Electron)
 
-Native Rust desktop client for the NexVault API.
+The NexVault desktop app is built with Electron and uses the same NexVault workspace as the website.
 
-## Included in this first build
+## Features
 
-- Firebase email/password sign-in
-- Cloud file listing
-- Private file uploads and downloads
-- API key creation, listing, renaming, and revocation
-- Google Drive-inspired light interface with sidebar and file search
-- Password-protected Personal Vault with 15-minute unlock sessions and a dedicated full-workspace view
-- Background sign-in so authentication and initial loading do not freeze the window
-- Folder creation and folder-based file organization
-- In-app text editor for common text formats (`.txt`, `.md`, `.json`, `.html`, `.css`, `.js`, `.ts`, `.rs`, `.toml`, `.xml`, `.csv`, `.yml`, `.yaml`)
-- API keys restricted to selected files and folders, enforced by the backend
-- No file-delete action or file-deletion API; stored objects are retained
-- Storage overview with total file count, used bytes, public/private counts, largest files, and recent uploads
-- Multi-file upload queue with background uploads, byte-level progress, drag-and-drop, and retry for failed uploads
-- Shareable links with optional password, expiration, download limit, and revocation
-- In-app text and image previews; PDFs, audio, and video can be opened with the Windows default application
-- API-key activity history showing endpoint, HTTP method, response status, key name, and timestamp
-- Starred files and folders for quick access
-
-The app talks to the NexVault API at `https://nexvault-mu5r.onrender.com`. File bytes are sent through the API; Backblaze credentials are never placed in the desktop app.
+- Native Windows desktop window and installer
+- Uses the NexVault web workspace at https://nexvault.cc/app.html
+- Sign in with the same NexVault account used on the website
+- Reuses the website's file browser, uploads, previews, Personal Vault, API keys, sharing, and settings
+- Google sign-in popups are supported
+- External links open in the system browser
+- Node.js integration is disabled in the workspace renderer for security
 
 ## Requirements
 
 - Windows 10 or 11
-- Rust stable (install from https://rustup.rs)
-- Microsoft C++ Build Tools (Visual Studio Build Tools, Desktop development with C++)
+- Node.js 22 or newer (for development/building)
 
-## Run from PowerShell
+## Run in development
 
-From the repository folder:
-
-```powershell
-cd desktop
-cargo run
-```
-
-## Build the Windows executable
+From the repository root:
 
 ```powershell
 cd desktop
-cargo build --release
+npm install
+npm start
 ```
 
-The executable will be:
+## Build Windows installers
 
+```powershell
+cd desktop
+npm install
+npm run dist
 ```
-desktop\target\release\nexvault-desktop.exe
-```
 
-## Notes
+Build outputs are written to `desktop/release`. The build produces an NSIS installer and a portable executable.
 
-- Firebase credentials are entered into the sign-in form. The password is cleared after login; the ID token remains in memory only and is not written to disk.
-- API keys are only displayed immediately after creation. Copy the key and store it securely.
-- The Personal Vault uses a separate password (minimum 8 characters). The server stores a salted scrypt password hash, never the plaintext password. Vault unlock tokens expire after 15 minutes.
-- Apply `migrations/002_personal_vault.sql`, `migrations/003_folders_and_key_scopes.sql`, and `migrations/004_sharing_dashboard_activity_stars.sql` to the Render PostgreSQL database before using the Personal Vault, folders, sharing, API activity, or starred items.
-- Uploads use the API's two-step protocol: create metadata, then PUT the exact raw bytes with Content-Length.
+## Important
 
-- Text editor saves replace the existing object's current content; Backblaze bucket versioning may retain older object versions according to bucket lifecycle settings.
-- API keys default to access to all files for compatibility. Select specific files/folders when creating a restricted key. A restricted key can upload new files only into a folder explicitly included in its scope.
-
-- Upload manager supports multi-file selection, drag-and-drop, background uploads, byte-level progress, and retrying failed items. Pause/resume is planned for a later update.
-- Text and common image formats are previewed inside NexVault. PDF/audio/video files are downloaded to a temporary file and opened with the Windows default application.
-- API activity records request metadata only. It does not store authorization headers, API key values, or request bodies.
+The desktop app currently loads the hosted NexVault workspace, so an internet connection is required. Website updates are reflected in the desktop app without rebuilding the Electron executable. Account authentication and file operations continue to use NexVault's existing hosted services.
