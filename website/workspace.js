@@ -177,6 +177,24 @@ async function loadApiKeys() {
         } catch (e) { message("api-key-message", e.message, true); }
       });
       actions.append(rename, revoke);
+    } else {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Delete permanently";
+      remove.className = "danger-button";
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("Permanently delete revoked API key “" + key.name + "”? This only removes it from your key history.")) return;
+        remove.disabled = true;
+        try {
+          await api("/api/v1/keys/" + encodeURIComponent(key.id) + "/permanent", {method:"DELETE"});
+          await loadApiKeys();
+          message("api-key-message", "Revoked API key permanently deleted.");
+        } catch (e) {
+          remove.disabled = false;
+          message("api-key-message", e.message, true);
+        }
+      });
+      actions.append(remove);
     }
     item.append(info, actions);
     list.append(item);
