@@ -9,12 +9,14 @@
   },
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis portable",
+    "dist": "node build-icon.js && electron-builder --win nsis portable",
     "cli": "node cli.js"
   },
   "devDependencies": {
     "electron": "^39.2.7",
-    "electron-builder": "^26.4.0"
+    "electron-builder": "^26.4.0",
+    "png-to-ico": "^2.1.8",
+    "sharp": "^0.34.5"
   },
   "build": {
     "appId": "cc.nexvault.desktop",
@@ -26,7 +28,10 @@
       "main.js",
       "preload.js",
       "cli.js",
-      "package.json"
+      "package.json",
+      "build-icon.js",
+      "assets/nexvault-mark.svg",
+      "assets/nexvault.ico"
     ],
     "asar": true,
     "win": {
@@ -34,7 +39,8 @@
         "nsis",
         "portable"
       ],
-      "artifactName": "NexVault-${version}-${arch}.${ext}"
+      "artifactName": "NexVault-${version}-${arch}.${ext}",
+      "icon": "assets/nexvault.ico"
     },
     "nsis": {
       "oneClick": false,
