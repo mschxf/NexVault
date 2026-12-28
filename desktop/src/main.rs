@@ -849,7 +849,6 @@ fn mime_from_name(name: &str) -> &'static str {
     }
 }
 
-
 fn apply_nexvault_theme(ctx: &egui::Context) {
     let mut visuals = egui::Visuals::dark();
     let bg = egui::Color32::from_rgb(5, 7, 12);
@@ -889,7 +888,6 @@ fn apply_nexvault_theme(ctx: &egui::Context) {
     visuals.widgets.open.bg_stroke = egui::Stroke::new(1.0_f32, acid);
     visuals.widgets.open.fg_stroke = egui::Stroke::new(1.0_f32, text);
 
-    // Softer, consistent surfaces across buttons, panels, and input fields.
     visuals.widgets.noninteractive.corner_radius = egui::CornerRadius::same(8);
     visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(7);
     visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(7);
