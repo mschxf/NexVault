@@ -41,7 +41,6 @@ CREATE TABLE IF NOT EXISTS vault_credentials (
   created_at BIGINT NOT NULL
 );
 
-
 CREATE TABLE IF NOT EXISTS folders (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -54,7 +53,6 @@ ALTER TABLE files ADD COLUMN IF NOT EXISTS folder_id TEXT;
 ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS scope_all BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS file_ids JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS folder_ids JSONB NOT NULL DEFAULT '[]'::jsonb;
-
 
 CREATE TABLE IF NOT EXISTS share_links (
     id TEXT PRIMARY KEY,
@@ -92,7 +90,6 @@ CREATE TABLE IF NOT EXISTS starred_items (
     PRIMARY KEY(user_id,item_type,item_id)
 );
 CREATE INDEX IF NOT EXISTS starred_items_user_created_idx ON starred_items(user_id,created_at DESC);
-
 
 CREATE TABLE IF NOT EXISTS user_legal_acceptances (
     user_id TEXT PRIMARY KEY,
