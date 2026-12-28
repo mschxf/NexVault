@@ -8,7 +8,6 @@ if (!process.env.DATABASE_URL) {
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  // Render and most hosted PostgreSQL providers require TLS in production.
   ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined,
   max: 5,
   idleTimeoutMillis: 30_000,
