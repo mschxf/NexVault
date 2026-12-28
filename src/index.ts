@@ -77,25 +77,49 @@ main{max-width:1128px;margin:auto;padding:0 24px}.hero{padding:66px 12px 42px;di
 </style>
 </head>
 <body><div class="grain"></div>
-<header class="topbar"><a class="brand" href="https://nexvault.cc"><img src="https://nexvault.cc/assets/nexvault-mark.svg" alt=""><span>NEXVAULT<span class="acid">.</span></span></a><nav><a href="#platform">Platform</a><a href="#endpoints">Endpoints</a><a href="#playground">API playground</a><a class="nav-cta" href="https://nexvault.cc">Open NexVault ↗</a></nav></header>
+<header class="topbar"><a class="brand" href="https://nexvault.cc"><img src="https://nexvault.cc/assets/nexvault-mark.svg" alt=""><span>NEXVAULT<span class="acid">.</span></span></a><nav><a href="#platform">Platform</a><a href="#endpoints">API Reference</a><a href="#playground">Playground</a><a href="https://api.nexvault.cc/health" target="_blank" rel="noopener">Status</a><a class="nav-cta" href="https://nexvault.cc">Open NexVault ↗</a></nav></header>
 <main>
 <section class="hero"><div><div class="eyebrow"><i></i> NEXVAULT API</div><h1>NexVault<br><em>API.</em></h1><p>Use the NexVault API to list files, manage folders, and connect your own applications.</p></div><div class="hero-meta">API VERSION　V1<br>BASE URL　api.nexvault.cc</div></section>
-<div class="statusbar"><div class="statusleft"><i class="pulse" id="pulse"></i><div><b id="status">Checking service status…</b><small id="status-detail">Connecting to NexVault API</small></div></div><div class="base">https://api.nexvault.cc</div></div>
+<div class="statusbar"><div class="statusleft"><i class="pulse" id="pulse"></i><div><b id="status">Checking service status…</b><small id="status-detail">Connecting to NexVault API</small></div></div><div class="base"><a href="https://api.nexvault.cc/health" target="_blank" rel="noopener">LIVE API STATUS ↗</a>　·　https://api.nexvault.cc</div></div>
 <section class="section" id="platform"><div class="sectionhead"><div><div class="kicker">01 / THE PLATFORM</div><h2>Files, folders, and account access.</h2></div><p class="sub">API keys can be limited to read or write access and scoped to selected files or folders.</p></div><div class="grid">
 <article class="tile"><small>01 — STORAGE</small><h3>Files & uploads</h3><p>List files, create upload sessions, send file content, and download stored files.</p></article>
 <article class="tile"><small>02 — ORGANIZATION</small><h3>Folders</h3><p>List folders, create folders, and organize uploaded files into your workspace.</p></article>
 <article class="tile"><small>03 — SHARING</small><h3>Share links</h3><p>Create, review, and revoke share links for files in your account.</p></article>
+<article class="tile"><small>04 — DEVELOPER</small><h3>API keys</h3><p>Create and manage API keys, permissions, and access scopes from the NexVault web workspace.</p><p><a href="https://nexvault.cc/app.html" target="_blank" rel="noopener">Manage API keys ↗</a></p></article>
 </div></section>
 <section class="section" id="endpoints"><div class="sectionhead"><div><div class="kicker">02 / API REFERENCE</div><h2>Available endpoints.</h2></div><p class="sub">All API routes use the /api/v1 prefix. Authenticated requests use an Authorization: Bearer header.</p></div><div class="endpoint-list">
-<div class="endpoint"><span class="method">GET</span><code>/health</code><small>Service status · public</small></div>
-<div class="endpoint"><span class="method">GET</span><code>/api/v1/account</code><small>Current account · auth</small></div>
-<div class="endpoint"><span class="method">GET</span><code>/api/v1/files</code><small>List accessible files · files:read</small></div>
-<div class="endpoint"><span class="method">POST</span><code>/api/v1/uploads</code><small>Create upload session · files:write</small></div>
-<div class="endpoint"><span class="method">PUT</span><code>/api/v1/files/:id/content</code><small>Upload raw file bytes · files:write</small></div>
-<div class="endpoint"><span class="method">GET</span><code>/api/v1/files/:id/download</code><small>Download a file · files:read</small></div>
-<div class="endpoint"><span class="method">GET</span><code>/api/v1/folders</code><small>List folders · auth</small></div>
-<div class="endpoint"><span class="method post">POST</span><code>/api/v1/folders</code><small>Create folder · files:write</small></div>
-<div class="endpoint"><span class="method">GET</span><code>/api/v1/shares</code><small>List share links · auth</small></div>
+<a class="endpoint" href="https://api.nexvault.cc/health" target="_blank" rel="noopener"><span class="method">GET</span><code>/health</code><small>Service status · public ↗</small></a>
+<a class="endpoint" href="https://api.nexvault.cc/api/v1/account" target="_blank" rel="noopener"><span class="method">GET</span><code>/api/v1/account</code><small>Current account · auth ↗</small></a>
+<a class="endpoint" href="https://api.nexvault.cc/api/v1/files" target="_blank" rel="noopener"><span class="method">GET</span><code>/api/v1/files</code><small>List accessible files · files:read ↗</small></a>
+<a class="endpoint" href="#playground"><span class="method post">POST</span><code>/api/v1/uploads</code><small>Create upload session · files:write · test below</small></a>
+<a class="endpoint" href="#playground"><span class="method post">PUT</span><code>/api/v1/files/:id/content</code><small>Upload raw file bytes · files:write · test below</small></a>
+<a class="endpoint" href="#playground"><span class="method">GET</span><code>/api/v1/files/:id/download</code><small>Download a file · files:read · test below</small></a>
+<a class="endpoint" href="https://api.nexvault.cc/api/v1/folders" target="_blank" rel="noopener"><span class="method">GET</span><code>/api/v1/folders</code><small>List folders · auth ↗</small></a>
+<a class="endpoint" href="#playground"><span class="method post">POST</span><code>/api/v1/folders</code><small>Create folder · files:write · test below</small></a>
+<a class="endpoint" href="#playground"><span class="method post">PATCH</span><code>/api/v1/files/:id/folder</code><small>Move a file · files:write · test below</small></a>
+<a class="endpoint" href="https://api.nexvault.cc/api/v1/shares" target="_blank" rel="noopener"><span class="method">GET</span><code>/api/v1/shares</code><small>List share links · auth ↗</small></a>
+<a class="endpoint" href="#playground"><span class="method post">POST</span><code>/api/v1/files/:id/shares</code><small>Create a share link · auth · test below</small></a>
+<a class="endpoint" href="#playground"><span class="method post">DELETE</span><code>/api/v1/shares/:id</code><small>Revoke a share link · auth · test below</small></a>
+<a class="endpoint" href="https://api.nexvault.cc/api/v1/keys" target="_blank" rel="noopener"><span class="method">GET</span><code>/api/v1/keys</code><small>List API keys · Firebase auth ↗</small></a>
+<a class="endpoint" href="#playground"><span class="method post">POST</span><code>/api/v1/keys</code><small>Create API key · Firebase auth · test below</small></a>
+<a class="endpoint" href="#playground"><span class="method post">PATCH</span><code>/api/v1/keys/:id</code><small>Update API key · Firebase auth · test below</small></a>
+<a class="endpoint" href="#playground"><span class="method post">DELETE</span><code>/api/v1/keys/:id</code><small>Revoke API key · Firebase auth · test below</small></a>
+<a class="endpoint" href="#playground"><span class="method post">DELETE</span><code>/api/v1/keys/:id/permanent</code><small>Delete revoked key · Firebase auth · test below</small></a>
+<a class="endpoint" href="https://api.nexvault.cc/api/v1/dashboard" target="_blank" rel="noopener"><span class="method">GET</span><code>/api/v1/dashboard</code><small>Dashboard summary · auth ↗</small></a>
+<a class="endpoint" href="https://api.nexvault.cc/api/v1/stars" target="_blank" rel="noopener"><span class="method">GET</span><code>/api/v1/stars</code><small>Starred items · auth ↗</small></a>
+<a class="endpoint" href="https://api.nexvault.cc/api/v1/activity" target="_blank" rel="noopener"><span class="method">GET</span><code>/api/v1/activity</code><small>Account activity · auth ↗</small></a>
+<a class="endpoint" href="#playground"><span class="method post">POST</span><code>/api/v1/legal/accept</code><small>Accept legal terms · auth · test below</small></a>
+<a class="endpoint" href="https://api.nexvault.cc/api/v1/vault/status" target="_blank" rel="noopener"><span class="method">GET</span><code>/api/v1/vault/status</code><small>Vault status · auth ↗</small></a>
+<a class="endpoint" href="#playground"><span class="method post">POST</span><code>/api/v1/vault/setup</code><small>Set up Personal Vault · auth · test below</small></a>
+<a class="endpoint" href="#playground"><span class="method post">POST</span><code>/api/v1/vault/unlock</code><small>Unlock Personal Vault · auth · test below</small></a>
+<a class="endpoint" href="https://api.nexvault.cc/api/v1/vault/files" target="_blank" rel="noopener"><span class="method">GET</span><code>/api/v1/vault/files</code><small>List vault files · auth · unlocked vault ↗</small></a>
+<a class="endpoint" href="#playground"><span class="method post">POST</span><code>/api/v1/vault/uploads</code><small>Upload to vault · auth · unlocked vault · test below</small></a>
+<a class="endpoint" href="#playground"><span class="method post">DELETE</span><code>/api/v1/vault/files/:id</code><small>Delete vault file · auth · test below</small></a>
+<a class="endpoint" href="#playground"><span class="method post">DELETE</span><code>/api/v1/vault</code><small>Erase Personal Vault · auth · destructive</small></a>
+<a class="endpoint" href="#playground"><span class="method post">DELETE</span><code>/api/v1/files/:id</code><small>Delete a file · auth · destructive</small></a>
+<a class="endpoint" href="https://api.nexvault.cc/api/v1/public/:id" target="_blank" rel="noopener"><span class="method">GET</span><code>/api/v1/public/:id</code><small>Public file access · public ↗</small></a>
+<a class="endpoint" href="#playground"><span class="method post">GET</span><code>/api/v1/share/:token</code><small>Download shared file · token access</small></a>
+<a class="endpoint" href="#playground"><span class="method post">POST</span><code>/api/v1/share/:token</code><small>Unlock password-protected share · token access</small></a>
 </div></section>
 <section class="section" id="playground"><div class="sectionhead"><div><div class="kicker">03 / INTERACTIVE TOOLS</div><h2>Send a test request.</h2></div><p class="sub">Requests are sent to the live API. The health check is public; the other endpoints require an API key.</p></div>
 <div class="playground"><div class="panel"><div class="panel-title"><b>Request builder</b><span>LIVE REQUEST</span></div><div class="controls">
