@@ -8,8 +8,8 @@
     "nexvault": "cli.js"
   },
   "scripts": {
-    "start": "electron .",
-    "dist": "node build-icon.js && electron-builder --win nsis portable",
+    "start": "node prepare-workspace.js && electron .",
+    "dist": "node prepare-workspace.js && node build-icon.js && electron-builder --win nsis portable",
     "cli": "node cli.js"
   },
   "devDependencies": {
@@ -31,7 +31,8 @@
       "package.json",
       "build-icon.js",
       "assets/nexvault-mark.svg",
-      "assets/nexvault.ico"
+      "assets/nexvault.ico",
+      "app/**/*"
     ],
     "asar": true,
     "win": {
