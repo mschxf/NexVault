@@ -1,6 +1,8 @@
 import type { Express, Request, Response, NextFunction } from 'express';
 import { randomUUID } from 'node:crypto';
 import { query } from './database.js';
+import { Resend } from 'resend';
+import express from 'express';
 
 const adminIds = new Set((process.env.ADMIN_UIDS || '').split(',').map(value => value.trim()).filter(Boolean));
 
@@ -82,5 +84,86 @@ export function registerAdminRoutes(app: Express) {
         recent_events: recent.rows
       });
     } catch (error) { next(error); }
+  });
+}
+
+
+const resend = () => {
+  if (!process.env.RESEND_API_KEY) throw new Error('RESEND_API_KEY is not configured');
+  return new Resend(process.env.RESEND_API_KEY);
+};
+const supportReady = query(`CREATE TABLE IF NOT EXISTS support_conversations (
+  id TEXT PRIMARY KEY,
+  thread_key TEXT NOT NULL UNIQUE,
+  sender_email TEXT NOT NULL,
+  subject TEXT NOT NULL DEFAULT '(no subject)',
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed','resolved')),
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS support_messages (
+  id TEXT PRIMARY KEY,
+  conversation_id TEXT NOT NULL REFERENCES support_conversations(id) ON DELETE CASCADE,
+  direction TEXT NOT NULL CHECK (direction IN ('inbound','outbound')),
+  from_email TEXT NOT NULL,
+  to_email TEXT NOT NULL,
+  subject TEXT NOT NULL DEFAULT '',
+  text_body TEXT NOT NULL DEFAULT '',
+  html_body TEXT NOT NULL DEFAULT '',
+  resend_email_id TEXT UNIQUE,
+  message_id_header TEXT,
+  sent_by_uid TEXT,
+  created_at BIGINT NOT NULL
+)`);
+
+export function registerResendWebhook(app: Express) {
+  app.post('/api/webhooks/resend', express.raw({ type: 'application/json' }), async (req, res) => {
+    try {
+      const secret = process.env.RESEND_WEBHOOK_SECRET;
+      if (!secret || !process.env.RESEND_API_KEY) return res.status(503).json({ error: 'Resend webhook is not configured' });
+      const client = resend();
+      const event = client.webhooks.verify({
+        payload: Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '',
+        headers: {
+          'svix-id': req.header('svix-id') || '',
+          'svix-timestamp': req.header('svix-timestamp') || '',
+          'svix-signature': req.header('svix-signature') || ''
+        },
+        secret
+      });
+      if (event.type !== 'email.received') return res.json({ received: true, ignored: true });
+      const meta = event.data as { email_id?: string; from?: string; to?: string[]; subject?: string; message_id?: string };
+      if (!meta.email_id || !meta.from || !(meta.to || []).some(x => x.toLowerCase() === 'support@nexvault.cc')) {
+        return res.json({ received: true, ignored: true });
+      }
+      await supportReady;
+      const received = await client.emails.receiving.get(meta.email_id);
+      if (received.error || !received.data) throw new Error(received.error?.message || 'Could not retrieve received email');
+      const email = received.data as any;
+      const sender = String(email.from || meta.from).trim();
+      const subject = String(email.subject || meta.subject || '(no subject)').slice(0, 500);
+      const threadKey = (sender + '|' + subject.toLowerCase().replace(/^re:\\s*/i, '').trim()).toLowerCase();
+      const now = Date.now();
+      const conversationId = randomUUID();
+      const inserted = await query(
+        `INSERT INTO support_conversations (id,thread_key,sender_email,subject,status,created_at,updated_at)
+         VALUES ($1,$2,$3,$4,'open',$5,$5)
+         ON CONFLICT (thread_key) DO UPDATE SET updated_at=EXCLUDED.updated_at
+         RETURNING id`,
+        [conversationId, threadKey, sender, subject, now]
+      );
+      const id = inserted.rows[0].id as string;
+      await query(
+        `INSERT INTO support_messages (id,conversation_id,direction,from_email,to_email,subject,text_body,html_body,resend_email_id,message_id_header,created_at)
+         VALUES ($1,$2,'inbound',$3,'support@nexvault.cc',$4,$5,$6,$7,$8,$9)
+         ON CONFLICT (resend_email_id) DO NOTHING`,
+        [randomUUID(), id, sender, subject, String(email.text || ''), String(email.html || ''), meta.email_id, String(email.message_id || meta.message_id || ''), now]
+      );
+      await query("UPDATE support_conversations SET updated_at=$1,status='open' WHERE id=$2", [now,id]);
+      res.json({ received: true });
+    } catch (error) {
+      console.error('Resend inbound webhook failed:', error);
+      res.status(400).json({ error: 'Webhook verification or processing failed' });
+    }
   });
 }
