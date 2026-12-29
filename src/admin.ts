@@ -194,7 +194,7 @@ export function registerResendWebhook(app: Express) {
           'svix-timestamp': req.header('svix-timestamp') || '',
           'svix-signature': req.header('svix-signature') || ''
         },
-        secret
+        webhookSecret: secret
       });
       if (event.type !== 'email.received') return res.json({ received: true, ignored: true });
       const meta = event.data as { email_id?: string; from?: string; to?: string[]; subject?: string; message_id?: string };
