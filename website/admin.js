@@ -14,51 +14,70 @@ $("email-form").addEventListener("submit",async e=>{e.preventDefault();try{await
 $("sign-out").addEventListener("click",()=>signOut(auth));$("refresh").addEventListener("click",load);
 onAuthStateChanged(auth,async next=>{user=next;$("login").hidden=!!user;$("dashboard").hidden=true;$("sign-out").hidden=!user;$("admin-email").textContent=user?.email||"";if(user){$("dashboard").hidden=false;await load();await loadSupport();}});
 
-let selectedConversation=null;
+let selectedConversation=null, supportConversations=[], supportFilter="all";
+function renderSupportList(){
+ const list=$("support-list"), query=($("support-search").value||"").trim().toLowerCase();
+ list.replaceChildren();
+ const filtered=supportConversations.filter(c=>(supportFilter==="all"||c.status===supportFilter)&&(!query||String(c.sender_email+" "+c.subject).toLowerCase().includes(query)));
+ $("support-count").textContent=filtered.length+" / "+supportConversations.length;
+ for(const c of filtered){
+  const b=document.createElement("button");b.className="support-item"+(selectedConversation===c.id?" active":"");
+  const title=document.createElement("strong");title.textContent=c.sender_email;
+  const subject=document.createElement("span");subject.textContent=c.subject||"(no subject)";
+  const meta=document.createElement("small");meta.textContent=new Date(Number(c.updated_at)).toLocaleString();
+  const status=document.createElement("span");status.className="item-status";status.textContent=String(c.status||"open").toUpperCase();
+  meta.append(status);b.append(title,subject,meta);b.addEventListener("click",()=>openConversation(c.id));list.append(b);
+ }
+ if(!filtered.length){const p=document.createElement("p");p.className="muted";p.style.padding="12px 15px";p.textContent=query?"No matching conversations.":"Nothing in this folder yet.";list.append(p);}
+}
 async function loadSupport(){
  if(!user)return;
  try{
   const d=await api("/api/v1/admin/support/conversations");
-  const list=$("support-list");list.replaceChildren();
-  for(const c of d.conversations||[]){
-   const b=document.createElement("button");b.className="support-item"+(selectedConversation===c.id?" active":"");
-   const title=document.createElement("strong");title.textContent=c.sender_email;
-   const subject=document.createElement("span");subject.textContent=c.subject||"(no subject)";
-   const meta=document.createElement("small");meta.textContent=c.status.toUpperCase()+" · "+new Date(Number(c.updated_at)).toLocaleString();
-   b.append(title,subject,meta);b.addEventListener("click",()=>openConversation(c.id));list.append(b);
-  }
-  if(!list.children.length)list.textContent="No support emails yet.";
+  supportConversations=d.conversations||[];renderSupportList();
  }catch(e){$("support-list").textContent=e.message;}
 }
 async function openConversation(id){
- selectedConversation=id;
+ selectedConversation=id;renderSupportList();
  try{
   const d=await api("/api/v1/admin/support/conversations/"+encodeURIComponent(id));
-  $("support-subject").textContent=d.conversation.subject+" — "+d.conversation.sender_email;
-  $("support-status").value=d.conversation.status;
+  const c=d.conversation||{}, sender=c.sender_email||"Customer";
+  $("support-title").textContent=c.subject||"(no subject)";
+  $("support-sender").textContent=sender;
+  $("support-avatar").textContent=sender.trim().charAt(0).toUpperCase()||"?";
+  const pill=$("support-status-pill");pill.textContent=String(c.status||"open").toUpperCase();pill.className="status-pill "+(c.status||"open");
+  $("support-status").value=c.status||"open";
   const box=$("support-messages");box.replaceChildren();
   for(const m of d.messages||[]){
    const item=document.createElement("article");item.className="support-message "+m.direction;
-   const head=document.createElement("small");head.textContent=(m.direction==="inbound"?"FROM ":"SENT BY ADMIN · ")+(m.direction==="inbound"?m.from_email:(m.sent_by_uid||"admin"))+" · "+new Date(Number(m.created_at)).toLocaleString();
+   const head=document.createElement("small");head.textContent=(m.direction==="inbound"?"CUSTOMER · "+(m.from_email||sender):"NEXVAULT SUPPORT")+" · "+new Date(Number(m.created_at)).toLocaleString();
    const body=document.createElement("p");body.textContent=m.text_body||"(No plain-text content)";
    item.append(head,body);box.append(item);
   }
+  if(!box.children.length){const p=document.createElement("p");p.className="muted";p.textContent="No messages in this conversation.";box.append(p);}
   $("support-reply").hidden=false;
   await loadSupport();
+  const active=$("support-list").querySelector(".support-item.active");if(active)active.classList.add("active");
  }catch(e){say("support-status-message",e.message,true);}
 }
 $("support-refresh").addEventListener("click",loadSupport);
+$("support-search").addEventListener("input",renderSupportList);
+document.querySelectorAll(".inbox-filter").forEach(button=>button.addEventListener("click",()=>{
+ supportFilter=button.dataset.filter;
+ document.querySelectorAll(".inbox-filter").forEach(item=>item.classList.toggle("active",item===button));
+ renderSupportList();
+}));
 $("support-reply").addEventListener("submit",async e=>{
  e.preventDefault();if(!selectedConversation)return;
- const button=e.submitter;button.disabled=true;
+ const button=e.submitter;button.disabled=true;button.textContent="Sending…";
  try{
   await api("/api/v1/admin/support/conversations/"+encodeURIComponent(selectedConversation)+"/reply",{method:"POST",body:JSON.stringify({text:$("support-text").value})});
-  $("support-text").value="";say("support-status-message","Reply sent.");
+  $("support-text").value="";say("support-status-message","Reply sent successfully.");
   await openConversation(selectedConversation);
- }catch(err){say("support-status-message",err.message,true);}finally{button.disabled=false;}
+ }catch(err){say("support-status-message",err.message,true);}finally{button.disabled=false;button.textContent="Send reply ↗";}
 });
 $("support-status").addEventListener("change",async()=>{
  if(!selectedConversation)return;
- try{await api("/api/v1/admin/support/conversations/"+encodeURIComponent(selectedConversation),{method:"PATCH",body:JSON.stringify({status:$("support-status").value})});say("support-status-message","Conversation status updated.");await loadSupport();}
+ try{await api("/api/v1/admin/support/conversations/"+encodeURIComponent(selectedConversation),{method:"PATCH",body:JSON.stringify({status:$("support-status").value})});say("support-status-message","Conversation status updated.");await loadSupport();const p=$("support-status-pill");p.textContent=$("support-status").value.toUpperCase();p.className="status-pill "+$("support-status").value;}
  catch(e){say("support-status-message",e.message,true);}
 });
