@@ -190,9 +190,9 @@ export function registerResendWebhook(app: Express) {
       const event = client.webhooks.verify({
         payload: Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '',
         headers: {
-          'svix-id': req.header('svix-id') || '',
-          'svix-timestamp': req.header('svix-timestamp') || '',
-          'svix-signature': req.header('svix-signature') || ''
+          id: req.header('svix-id') || '',
+          timestamp: req.header('svix-timestamp') || '',
+          signature: req.header('svix-signature') || ''
         },
         webhookSecret: secret
       });
