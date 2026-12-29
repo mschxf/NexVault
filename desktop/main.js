@@ -125,7 +125,17 @@ function createWindow() {
   });
   mainWindow.once("ready-to-show", () => mainWindow.show());
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isAuthProviderUrl(url)) return { action: "allow", overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
+    // Firebase Auth uses the configured authDomain (nexvault.cc) as the
+    // intermediate popup URL before redirecting to Google's sign-in page.
+    // Allow that Firebase handler as well as Google's provider pages.
+    let isFirebaseAuthHandler = false;
+    try {
+      const parsed = new URL(url);
+      isFirebaseAuthHandler = isNexVaultUrl(url) && parsed.pathname.startsWith("/__/auth/");
+    } catch {}
+    if (isFirebaseAuthHandler || isAuthProviderUrl(url)) {
+      return { action: "allow", overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
+    }
     if (!isNexVaultUrl(url)) shell.openExternal(url);
     return { action: "deny" };
   });
