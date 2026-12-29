@@ -39,7 +39,8 @@ app.post('/api/v1/stripe/webhook', express.raw({ type: 'application/json' }), as
     res.status(400).send('Webhook signature or processing error');
   }
 });
-registerResendWebhook(app);\napp.use(express.json({ limit: '1mb' }));
+registerResendWebhook(app);
+app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '4kb' }));
 
 const jsonError = (res: Response, status: number, error: string) => res.status(status).json({ error });
