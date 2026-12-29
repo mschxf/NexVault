@@ -3,7 +3,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 
-const APP_URL = "https://nexvault.cc/app.html";
+const APP_FILE = path.join(__dirname, "app", "app.html");
 const APP_HOST = "nexvault.cc";
 const API_BASE = "https://api.nexvault.cc";
 let syncWatcher = null, syncRoot = "", syncToken = "", syncBusy = new Set(), syncTimers = new Map(), mainWindow = null;
@@ -143,7 +143,7 @@ function createWindow() {
     if (isNexVaultUrl(url) || isAuthProviderUrl(url)) return;
     event.preventDefault(); shell.openExternal(url);
   });
-  mainWindow.loadURL(APP_URL);
+  mainWindow.loadFile(APP_FILE);
 }
 app.whenReady().then(() => {
   app.setAppUserModelId("cc.nexvault.desktop"); createWindow();
