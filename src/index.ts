@@ -8,7 +8,7 @@ import { query, pool } from './database.js';
 import { requireAuth, hasPermission } from './auth.js';
 import { uploadObject, getObject, deleteObject, permanentlyDeleteObject } from './b2.js';
 import { createStorageCheckout, createBillingPortal, getBillingSummary, handleStripeWebhook, reserveStorageUpload } from './stripe.js';
-import { registerAdminRoutes } from './admin.js';
+import { registerAdminRoutes, registerResendWebhook } from './admin.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -39,7 +39,7 @@ app.post('/api/v1/stripe/webhook', express.raw({ type: 'application/json' }), as
     res.status(400).send('Webhook signature or processing error');
   }
 });
-app.use(express.json({ limit: '1mb' }));
+registerResendWebhook(app);\napp.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '4kb' }));
 
 const jsonError = (res: Response, status: number, error: string) => res.status(status).json({ error });
