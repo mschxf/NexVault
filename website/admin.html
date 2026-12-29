@@ -31,6 +31,16 @@
 <section class="panel"><div class="panel-head"><h2>Popular activity</h2><span>LAST 7 DAYS</span></div><div id="popular" class="rows"><p class="muted">Loading…</p></div></section>
 <section class="panel"><div class="panel-head"><h2>Recent events</h2><span>LATEST 30</span></div><div class="table-wrap"><table><thead><tr><th>Event</th><th>Route</th><th>Status</th><th>Time</th></tr></thead><tbody id="recent"></tbody></table></div></section>
 </div>
+<section class="support">
+<div class="panel-head"><h2>Support inbox</h2><button id="support-refresh" class="secondary">Refresh inbox</button></div>
+<div class="support-layout">
+<div id="support-list" class="support-list"><p class="muted">Loading conversations…</p></div>
+<div class="support-detail">
+<div id="support-subject" class="support-subject">Select a conversation</div>
+<div id="support-messages" class="support-messages"><p class="muted">Incoming messages to support@nexvault.cc will appear here.</p></div>
+<form id="support-reply" class="support-reply" hidden><textarea id="support-text" maxlength="20000" placeholder="Write a reply…" required></textarea><div class="support-actions"><select id="support-status"><option value="open">Open</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select><button class="primary" type="submit">Send reply</button></div></form>
+</div></div><p id="support-status-message" class="message"></p>
+</section>
 <p class="footnote">Analytics records request routes, methods, response codes, event types, account IDs, and timestamps. NexVault does not collect file contents or filenames through this analytics system.</p>
 </section>
 </main>
