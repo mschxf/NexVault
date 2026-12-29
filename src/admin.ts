@@ -85,6 +85,71 @@ export function registerAdminRoutes(app: Express) {
       });
     } catch (error) { next(error); }
   });
+
+  app.get('/api/v1/admin/support/conversations', requireAdmin, async (_req, res, next) => {
+    try {
+      await supportReady;
+      const result = await query(`SELECT c.id,c.sender_email,c.subject,c.status,c.created_at,c.updated_at,
+        (SELECT text_body FROM support_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS preview
+        FROM support_conversations c ORDER BY c.updated_at DESC LIMIT 200`);
+      res.json({ conversations: result.rows });
+    } catch (error) { next(error); }
+  });
+  app.get('/api/v1/admin/support/conversations/:id', requireAdmin, async (req, res, next) => {
+    try {
+      await supportReady;
+      const conversation = await query('SELECT * FROM support_conversations WHERE id=$1', [req.params.id]);
+      if (!conversation.rowCount) return res.status(404).json({ error: 'Conversation not found' });
+      const messages = await query(`SELECT id,direction,from_email,to_email,subject,text_body,html_body,sent_by_uid,created_at
+        FROM support_messages WHERE conversation_id=$1 ORDER BY created_at ASC`, [req.params.id]);
+      res.json({ conversation: conversation.rows[0], messages: messages.rows });
+    } catch (error) { next(error); }
+  });
+  app.post('/api/v1/admin/support/conversations/:id/reply', requireAdmin, async (req, res, next) => {
+    try {
+      await supportReady;
+      const body = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+      if (!body || body.length > 20000) return res.status(400).json({ error: 'Reply must be between 1 and 20,000 characters' });
+      const found = await query('SELECT * FROM support_conversations WHERE id=$1', [req.params.id]);
+      const conversation = found.rows[0];
+      if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+      const latest = await query(`SELECT message_id_header FROM support_messages
+        WHERE conversation_id=$1 AND direction='inbound' AND message_id_header IS NOT NULL
+        ORDER BY created_at DESC LIMIT 1`, [req.params.id]);
+      const headers: Record<string,string> = {};
+      const parentId = latest.rows[0]?.message_id_header;
+      if (parentId && parentId.startsWith('<') && parentId.endsWith('>')) {
+        headers['In-Reply-To'] = parentId;
+        headers['References'] = parentId;
+      }
+      const sent = await resend().emails.send({
+        from: 'NexVault Support <support@nexvault.cc>',
+        to: [conversation.sender_email],
+        subject: /^re:/i.test(conversation.subject) ? conversation.subject : 'Re: ' + conversation.subject,
+        text: body,
+        headers
+      });
+      if (sent.error || !sent.data?.id) throw new Error(sent.error?.message || 'Resend could not send the reply');
+      const now = Date.now();
+      await query(`INSERT INTO support_messages
+        (id,conversation_id,direction,from_email,to_email,subject,text_body,resend_email_id,sent_by_uid,created_at)
+        VALUES ($1,$2,'outbound','support@nexvault.cc',$3,$4,$5,$6,$7,$8)`,
+        [randomUUID(), req.params.id, conversation.sender_email, conversation.subject, body, sent.data.id, req.user!.uid, now]);
+      await query('UPDATE support_conversations SET updated_at=$1 WHERE id=$2', [now, req.params.id]);
+      res.status(201).json({ sent: true });
+    } catch (error) { next(error); }
+  });
+  app.patch('/api/v1/admin/support/conversations/:id', requireAdmin, async (req, res, next) => {
+    try {
+      await supportReady;
+      const status = req.body?.status;
+      if (!['open','closed','resolved'].includes(status)) return res.status(400).json({ error: 'Invalid conversation status' });
+      const result = await query('UPDATE support_conversations SET status=$1,updated_at=$2 WHERE id=$3 RETURNING id,status', [status,Date.now(),req.params.id]);
+      if (!result.rowCount) return res.status(404).json({ error: 'Conversation not found' });
+      res.json({ conversation: result.rows[0] });
+    } catch (error) { next(error); }
+  });
+
 }
 
 
