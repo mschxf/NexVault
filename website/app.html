@@ -163,5 +163,5 @@
   </div>
 </div>
 
-<script src="https://js.stripe.com/v3/"></script><script src="https://apis.google.com/js/api.js" async defer></script><script src="https://accounts.google.com/gsi/client" async defer></script><script src="/config.js?v=10"></script><script type="module" src="/workspace.js?v=22"></script>
+<script>window.addEventListener("error",function(e){var el=document.getElementById("auth-message");if(el){el.textContent="NexVault could not load its sign-in code: "+(e.message||"Unknown script error")+". Please reload the app.";el.classList.add("error");}});window.addEventListener("unhandledrejection",function(e){var el=document.getElementById("auth-message");if(el){var reason=e.reason;el.textContent="Sign-in error: "+(reason&&reason.message?reason.message:String(reason||"Unknown error"));el.classList.add("error");}});</script><script src="https://js.stripe.com/v3/"></script><script src="https://apis.google.com/js/api.js" async defer></script><script src="https://accounts.google.com/gsi/client" async defer></script><script src="/config.js?v=10"></script><script type="module" src="/workspace.js?v=23"></script>
 </body></html>
