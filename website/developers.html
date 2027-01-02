@@ -25,6 +25,24 @@
     .footer{max-width:1120px;margin:auto;padding:25px 24px 32px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:16px;color:#8495ad;font:8px var(--mono)}.footer .brand{color:#fff;font:800 12px Manrope}.footer-links{display:flex;gap:18px}
     @media(max-width:760px){.topbar{padding:0 18px}nav{gap:12px;font-size:10px}nav a:nth-child(2){display:none}.hero{grid-template-columns:1fr;padding:55px 4px 45px;gap:30px}.hero h1{font-size:52px;letter-spacing:-3px}.section{padding:54px 4px}.section-head{display:block}.section-head>p{margin-top:12px}.grid,.steps{grid-template-columns:1fr}.endpoint{flex-wrap:wrap}.endpoint small{width:100%;margin-left:60px}.strip{align-items:flex-start;flex-direction:column}.footer{padding:22px 18px;flex-wrap:wrap}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  
+    /* Match the rest of the site: restrained colors, simple borders, no glossy effects */
+    :root{--bg:#0b0e12;--panel:#12171d;--raised:#191f27;--text:#e8ebef;--muted:#a5adb8;--subtle:#7f8995;--line:#28313b;--blue:#326da8;font-family:Arial,Helvetica,sans-serif}
+    body{background:var(--bg);font-family:Arial,Helvetica,sans-serif}
+    .topbar{border-color:#252d36}
+    .brand{font-weight:700}
+    nav{font-family:Arial,Helvetica,sans-serif;font-size:13px}
+    .eyebrow,.kicker,.hero-note,.code-head,.code-foot,.num,.tile small,.footer{font-family:Arial,Helvetica,sans-serif;letter-spacing:.35px}
+    .eyebrow,.kicker,.num,.tile small{color:#91a9c2}
+    .hero h1{font-weight:700;letter-spacing:-2.5px}
+    .hero h1 span{color:#a9bfd7}
+    .hero-copy>p:not(.eyebrow){font-size:15px;line-height:1.7}
+    .button,.nav-cta{background:#326da8;border-radius:3px;font-weight:600}
+    .code-card{background:#10161e;border-color:#303a46;border-radius:3px;box-shadow:0 10px 28px #0005}
+    .tile,.step{background:#11171e;border-color:#29323d;border-radius:3px;box-shadow:none}
+    .callout{background:#111922;border-color:#2a3745;border-radius:3px}
+    .section h2{font-weight:650;letter-spacing:-.8px}
+    .footer{border-color:#252d36;font-size:11px}
   </style>
 </head>
 <body>
