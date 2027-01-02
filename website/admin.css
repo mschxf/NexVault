@@ -37,3 +37,50 @@
 .support-actions .primary{border-radius:7px;padding:10px 16px}.reply-hint{margin-left:auto;margin-right:8px;color:#7187a2;font-size:9px}
 .inbox-message{padding:0 18px 12px;margin:0}.empty-inbox{margin:auto;text-align:center;max-width:300px;color:#dce8fa}.empty-inbox strong{display:block;font-size:14px;margin:12px 0 5px}.empty-inbox p{font-size:11px;line-height:1.7;color:#8398b3}.empty-icon{margin:auto;width:48px;height:48px;border:1px solid #294361;border-radius:15px;display:grid;place-items:center;color:#8dbfff;font-size:21px;background:#10223a}
 @media(max-width:760px){.inbox-heading{padding:18px;align-items:flex-start}.inbox-toolbar{align-items:stretch;flex-direction:column}.inbox-search{width:100%}.support-layout{grid-template-columns:1fr}.support-sidebar{border-right:0;border-bottom:1px solid var(--line)}.support-list{min-height:0;max-height:220px}.support-detail{min-height:450px}.support-message{max-width:94%}.reply-hint{display:none}}
+
+
+/* Support inbox: quieter, more practical admin styling */
+.support{background:#0b111b;border-radius:4px;box-shadow:none}
+.inbox-heading{padding:18px 20px 15px}
+.inbox-heading h2{font-size:18px;letter-spacing:-.25px;font-weight:650}
+.inbox-heading .eyebrow{font-family:Manrope,sans-serif;font-size:10px;letter-spacing:.35px;color:#8293a8}
+.inbox-toolbar{background:#0b111b;padding:10px 14px}
+.inbox-filter{border-radius:3px;font-weight:500;padding:7px 10px}
+.inbox-filter.active{background:#1a2a3e;border-color:#30445d;color:#e2ebf6}
+.inbox-search{border-radius:3px;background:#080d15;border-color:#273344}
+.support-layout{grid-template-columns:285px minmax(0,1fr);min-height:490px}
+.support-sidebar{background:#0b111b}
+.list-caption{font-family:Manrope,sans-serif;font-size:10px;letter-spacing:.35px;color:#8492a5}
+.list-caption span:last-child{color:#aeb9c8}
+.support-item{padding:13px 14px;border-left-width:2px}
+.support-item:hover{background:#111b29}
+.support-item.active{background:#142235;border-left-color:#6b9bd2}
+.support-item strong{font-weight:600;color:#e4e9f0}
+.support-item span{color:#aab5c3}
+.support-item small{font-family:Manrope,sans-serif;font-size:10px;color:#8492a5}
+.support-item .item-status{font-family:Manrope,sans-serif;font-size:9px;letter-spacing:0;color:#a9b8ca}
+.support-detail{background:#090f18}
+.support-subject{background:#0b111b;padding:14px 18px;min-height:66px}
+.conversation-avatar{border-radius:4px;background:#1b2a3b;color:#c8d5e4;font-weight:600}
+.conversation-heading strong{font-size:13px;font-weight:600}
+.conversation-heading span{font-size:11px;color:#94a1b2}
+.status-pill{border-radius:3px;background:#172536;color:#c1d0e0;border-color:#30445a;font-family:Manrope,sans-serif;font-size:9px;letter-spacing:0}
+.status-pill.resolved{background:#14251f;color:#a9d2bc;border-color:#315242}
+.status-pill.closed{background:#171e28;color:#aeb7c3;border-color:#394452}
+.support-messages{padding:20px;gap:13px;background:#090f18}
+.support-message{border-radius:4px;background:#111a26;border-color:#253244;padding:12px 14px}
+.support-message.outbound{background:#142437;border-color:#2b4059;border-radius:4px}
+.support-message p{font-size:13px;line-height:1.65;color:#e0e6ee}
+.support-message small{font-family:Manrope,sans-serif;font-size:10px;color:#9aa8b8}
+.support-reply{background:#0b111b;padding:13px 16px 15px}
+.support-reply label{font-family:Manrope,sans-serif;font-size:10px;letter-spacing:.25px;color:#9aa8b8}
+.support-reply textarea{border-radius:3px;background:#080d15;border-color:#2a3748;font:13px/1.55 Manrope}
+.support-actions select,.support-actions .primary{border-radius:3px}
+.support-actions select{background:#101a27;border-color:#2a394c}
+.support-actions .primary{background:#2867a8;font-weight:600}
+.reply-hint{font-size:10px;color:#8a98a9}
+.empty-icon{border-radius:4px;background:#111d2b;border-color:#2b3a4d;color:#a9bdd4}
+.empty-inbox{color:#d9e0e9}
+.empty-inbox strong{font-weight:600}
+.empty-inbox p{color:#929eae}
+@media(max-width:760px){.support-layout{grid-template-columns:1fr}.support-sidebar{border-bottom:1px solid var(--line)}}
