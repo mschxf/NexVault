@@ -200,3 +200,63 @@ nav a:hover, .footer a:hover { color: #fff; }
 body.preview-open{overflow:hidden}
 @media(max-width:600px){.file-preview-overlay{padding:0}.file-preview-panel{width:100%;height:100dvh;border:0;border-radius:0}.file-preview-header{align-items:flex-start;padding:13px 12px}.file-preview-tools{gap:4px}.file-preview-tools button{padding:8px}.file-preview-tools #preview-download{font-size:10px}.file-preview-content{padding:18px}.preview-previous{left:5px}.preview-next{right:5px}.audio-preview-card{padding:25px 16px}}
 @media(prefers-reduced-motion:reduce){.file-preview-content>img{transition:none}}
+
+
+/* Site-wide visual cleanup */
+:root{
+  --bg:#0b0e12;
+  --surface:#12171d;
+  --surface-raised:#191f27;
+  --text:#e8ebef;
+  --muted:#a5adb8;
+  --subtle:#7f8995;
+  --line:#28313b;
+  --blue:#3977b8;
+  font-family:Arial,Helvetica,sans-serif;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif}
+.topbar{height:64px;background:#0b0e12;border-color:#252d36}
+.brand{font-family:Arial,Helvetica,sans-serif;font-weight:700;letter-spacing:-.2px}
+.brand img{width:24px;height:24px}
+nav{gap:24px;font-size:13px;color:#aab2bd}
+nav a:hover,.footer a:hover{color:#fff}
+.nav-cta,.button{background:#326da8;border-radius:3px;font-weight:600}
+.nav-cta{padding:9px 13px}
+.button{font-size:13px;padding:12px 15px}
+.button:hover{background:#3d7dbb}
+.eyebrow{font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:.7px;color:#91a9c2}
+.hero{padding-top:76px;padding-bottom:68px;gap:48px}
+.hero h1{font-size:clamp(44px,5vw,64px);letter-spacing:-2.5px;font-weight:700}
+.hero h1 span{color:#a9bfd7}
+.hero-description{font-size:15px;line-height:1.7;color:#b1bac5}
+.hero-note{font-family:Arial,Helvetica,sans-serif;letter-spacing:0;font-size:11px}
+.product-preview{border-radius:3px;box-shadow:0 10px 28px #0005;border-color:#303a46;background:#10161e}
+.window-bar{background:#151c25}
+.preview-sidebar{background:#0d131a}
+.preview-title>span{background:#326da8}
+.preview-folders div{background:#151e28;border-color:#293747}
+.intro-strip{margin-bottom:76px}
+.intro-strip span,.preview-caption,.preview-path,.preview-label{font-family:Arial,Helvetica,sans-serif;letter-spacing:.35px}
+.section-heading h2,.download-copy h2{letter-spacing:-1px;font-weight:650}
+.feature-grid{gap:12px}
+.feature-card{background:#11171e;border-color:#29323d;border-radius:3px;box-shadow:none}
+.feature-icon{background:#1a2938;color:#a9c3dc;border-radius:3px}
+.feature-card h3{font-weight:600;letter-spacing:0}
+.feature-card p{font-size:12px;line-height:1.7}
+.download-section{background:#111922;border:1px solid #2a3745;border-radius:3px}
+.steps li>span{color:#9bb2ca}
+.footer{font-family:Arial,Helvetica,sans-serif;font-size:11px;border-color:#252d36}
+.comparison-section,.pricing-section,.developer-section,.roadmap-section,.faq-section{font-family:Arial,Helvetica,sans-serif}
+.comparison-grid article,.roadmap-grid article,.price-calculator,.comparison-table-wrap{border-radius:3px;box-shadow:none}
+.comparison-grid article,.roadmap-grid article{background:#11171e;border-color:#29323d}
+.comparison-icon{background:#1a2938;color:#a9c3dc}
+.price-calculator{background:#111922;border-color:#2a3745}
+.comparison-table th{font-family:Arial,Helvetica,sans-serif;letter-spacing:.2px}
+.faq-list details{border-color:#29323d}
+.faq-list summary{font-weight:600}
+.legal-page h1{letter-spacing:-1.5px;font-weight:650}
+.legal-content p,.legal-content li{color:#b1bac5}
+.legal-back{color:#a9c3dc}
+@media(max-width:900px){.hero{padding-top:58px}.intro-strip,.section,.download-section{margin-left:22px;margin-right:22px}}
+@media(max-width:620px){.topbar{padding:0 18px}nav{gap:14px}.hero h1{letter-spacing:-1.5px}.footer{font-size:10px}}
